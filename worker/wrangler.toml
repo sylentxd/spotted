@@ -1,0 +1,9 @@
+# wot.sylent.eu's World of Tanks helper: see README.md.
+name = "sylent-wot"
+main = "wot.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The sites that may read the answers (comma separated, no slash at the end).
+# "null" and localhost are for testing the page opened from disk or a local server.
+ALLOWED_ORIGINS = "https://wot.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"
