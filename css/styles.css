@@ -38,12 +38,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem 1.5rem;
   padding: 1.25rem 0;
   border-bottom: 1px solid var(--line);
 }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); font-size: 1.1rem; font-weight: 600; text-decoration: none; }
-.brand-mark { width: 2rem; height: 2rem; }
-.topbar-link { color: var(--text-muted); font-size: 0.85rem; text-decoration: none; transition: color 0.2s; }
+/* The banner (assets/logo.webp): its glow fades out at the edges, so it may reach into the padding. */
+.brand-logo { display: block; width: auto; height: 7rem; max-width: 70vw; object-fit: contain; margin: -0.5rem 0; }
+/* The subpages, to the right of the logo: plain text links with a thin "|" between them, wrapping
+   onto a second line when they must. Every link has its "|" in front, and the list is pulled left by
+   one "|" and clipped there, so a line never starts with one. */
+.topnav { display: flex; flex: 1; flex-wrap: wrap; align-items: center; row-gap: 0.4rem; min-width: 0; margin-left: -1.6rem; clip-path: inset(0 0 0 1.6rem); }
+.topnav-link { color: var(--text-soft); font-size: 0.85rem; text-decoration: none; white-space: nowrap; transition: color 0.2s; }
+.topnav-link::before { content: "|"; display: inline-block; width: 1.6rem; color: var(--line-hover); text-align: center; pointer-events: none; }
+.topnav-link:hover, .topnav-link:focus-visible { color: var(--text); outline: none; }
+.topnav-link[aria-current="page"] { color: var(--text); }
+.topbar-link { white-space: nowrap; color: var(--text-muted); font-size: 0.85rem; text-decoration: none; transition: color 0.2s; }
 .topbar-link:hover, .topbar-link:focus-visible { color: var(--text); outline: none; }
 .footer { width: min(100%, 72rem); margin-top: 3rem; padding: 1.5rem 0 2rem; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 0.75rem; text-align: center; }
 .footer p { margin: 0.3rem 0; }
@@ -152,6 +162,11 @@ select.input { cursor: pointer; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .garage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .garage-controls .input[type="search"] { grid-column: 1 / -1; }
+  /* The links go under the logo, in one row you can swipe through. */
+  .topbar { flex-wrap: wrap; }
+  .topnav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; margin-left: 0; clip-path: none; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: none; }
+  .topnav-link:first-child::before { display: none; }
+  .topnav::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 420px) {
   body { padding: 0 0.9rem; }
