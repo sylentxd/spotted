@@ -1,4 +1,4 @@
-/* Spotted (wot.sylent.eu): app.js
+/* Spotted (spotted.sylent.eu): app.js
    The player's World of Tanks numbers (from the helper, worker/wot.js) and their garage: every tank
    they've played, with search, filters and sorting. Everything is asked again every few minutes
    while the page is in view, so it stays live. */

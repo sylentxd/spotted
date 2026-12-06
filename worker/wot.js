@@ -1,4 +1,4 @@
-/* Spotted (wot.sylent.eu): the World of Tanks helper (a Cloudflare Worker)
+/* Spotted (spotted.sylent.eu): the World of Tanks helper (a Cloudflare Worker)
 
    The page can't ask Wargaming's API itself without showing the application ID to everyone, so this
    Worker asks it (EU server) and hands the page the answers, with WN8 worked out.
@@ -39,7 +39,7 @@ export default {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "GET") return reply({ error: "Only GET is supported." }, 405, cors);
-    if (!cors["Access-Control-Allow-Origin"]) return reply({ error: "This helper only answers wot.sylent.eu." }, 403, cors);
+    if (!cors["Access-Control-Allow-Origin"]) return reply({ error: "This helper only answers spotted.sylent.eu." }, 403, cors);
     if (!env.WOT_APPLICATION_ID) return reply({ error: "The helper has no Wargaming application ID." }, 502, cors);
     const url = new URL(request.url);
     try {

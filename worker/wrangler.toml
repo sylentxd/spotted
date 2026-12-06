@@ -1,10 +1,10 @@
-# wot.sylent.eu's World of Tanks helper: see README.md.
-name = "sylent-wot"
+# Spotted's World of Tanks helper (spotted.sylent.eu): see README.md.
+name = "spotted"
 main = "wot.js"
 compatibility_date = "2026-12-01"
 
 [vars]
 # The sites that may read the answers (comma separated, no slash at the end).
 # "null" and localhost are for testing the page opened from disk or a local server.
-# http://wot.sylent.eu: while GitHub Pages has no HTTPS certificate yet (and before "Enforce HTTPS").
-ALLOWED_ORIGINS = "https://wot.sylent.eu,http://wot.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"
+# http://spotted.sylent.eu: while GitHub Pages has no HTTPS certificate yet (and before "Enforce HTTPS").
+ALLOWED_ORIGINS = "https://spotted.sylent.eu,http://spotted.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"

@@ -1,6 +1,6 @@
 # Spotted: the World of Tanks helper
 
-Spotted (wot.sylent.eu) shows a player's World of Tanks numbers and garage. The page can't ask Wargaming's API
+Spotted (spotted.sylent.eu) shows a player's World of Tanks numbers and garage. The page can't ask Wargaming's API
 without showing the application ID, so this small Cloudflare Worker (`wot.js`) asks it instead (EU
 server), works out WN8, and hands the page the answers.
 
@@ -16,7 +16,7 @@ server), works out WN8, and hands the page the answers.
    ```
 
    Paste the ID when asked. It's a secret, so later deploys keep it.
-3. The Worker's address (shown by the deploy, e.g. `https://sylent-wot.<you>.workers.dev`) must match
+3. The Worker's address (shown by the deploy, e.g. `https://spotted.<you>.workers.dev`) must match
    `WOT_API` in `js/config.js`.
 
 `ALLOWED_ORIGINS` in `wrangler.toml` lists the sites that may read the answers.
@@ -28,5 +28,5 @@ server), works out WN8, and hands the page the answers.
 - **WN8** isn't from Wargaming: it compares the player's damage, kills, spots, defence and wins with the
   "expected values" XVM publishes (https://static.modxvm.com/wn8-data-exp/json/wn8exp.json). If that file
   can't be had, WN8 shows "–" and everything else still works.
-- Test it: `https://sylent-wot.<you>.workers.dev/player?name=Sylentxd` answers only from the allowed sites,
-  so open wot.sylent.eu (or the page from a local server on port 8000) instead.
+- Test it: `https://spotted.<you>.workers.dev/player?name=Sylentxd` answers only from the allowed sites,
+  so open spotted.sylent.eu (or the page from a local server on port 8000) instead.
