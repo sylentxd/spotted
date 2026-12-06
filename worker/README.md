@@ -1,6 +1,6 @@
-# The World of Tanks helper
+# Spotted: the World of Tanks helper
 
-wot.sylent.eu shows a player's World of Tanks numbers and garage. The page can't ask Wargaming's API
+Spotted (wot.sylent.eu) shows a player's World of Tanks numbers and garage. The page can't ask Wargaming's API
 without showing the application ID, so this small Cloudflare Worker (`wot.js`) asks it instead (EU
 server), works out WN8, and hands the page the answers.
 

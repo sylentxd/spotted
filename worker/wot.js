@@ -1,4 +1,4 @@
-/* wot.sylent.eu: the World of Tanks helper (a Cloudflare Worker)
+/* Spotted (wot.sylent.eu): the World of Tanks helper (a Cloudflare Worker)
 
    The page can't ask Wargaming's API itself without showing the application ID to everyone, so this
    Worker asks it (EU server) and hands the page the answers, with WN8 worked out.
@@ -117,7 +117,8 @@ async function garage(url, env, ctx, cors) {
           nation: String(vehicle.nation ?? ""),
           type: String(vehicle.type ?? ""),
           premium: Boolean(vehicle.is_premium),
-          image: String(vehicle.images?.big_icon ?? vehicle.images?.small_icon ?? ""),
+          // Wargaming gives these as http:// addresses; the same pictures are there over https.
+          image: String(vehicle.images?.big_icon ?? vehicle.images?.small_icon ?? "").replace(/^http:\/\//, "https://"),
           battles: tank.battles, wins: tank.wins, damage: tank.damage, frags: tank.frags,
           spotted: tank.spotted, xp: tank.xp, survived: tank.survived,
           mastery: tank.mastery,

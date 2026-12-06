@@ -1,4 +1,4 @@
-/* wot.sylent.eu: app.js
+/* Spotted (wot.sylent.eu): app.js
    The player's World of Tanks numbers (from the helper, worker/wot.js) and their garage: every tank
    they've played, with search, filters and sorting. Everything is asked again every few minutes
    while the page is in view, so it stays live. */
@@ -39,8 +39,11 @@
     get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* fine */ } },
   };
-  /** Only Wargaming's own picture addresses (https) are used. */
-  const safeImage = (src) => (/^https:\/\/[\w.-]+\.(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(src) ? src : "");
+  /** Only Wargaming's own picture addresses are used, always over https (the API gives some as http://). */
+  const safeImage = (src) => {
+    const secure = String(src ?? "").replace(/^http:\/\//, "https://");
+    return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
+  };
 
   async function ask(path, params) {
     let response;
@@ -264,7 +267,7 @@
       if (!parts) app.replaceChildren(make("p", "message", error.message));
       return;   // a later try may work; what's on screen stays
     }
-    document.title = `${player.nickname} · World of Tanks`;
+    document.title = `${player.nickname} · Spotted`;
     const header = makeHeader(player);
     const stats = makeStats(player);
     if (!parts) {
