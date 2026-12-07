@@ -10,7 +10,6 @@
 (() => {
   "use strict";
 
-  const API = String(window.WOT_API || "").replace(/\/+$/, "");
   const CLAN = String(window.WOT_CLAN || "").trim();   // our clan
   const CLAN_SITE = String(window.WOT_CLAN_SITE || "");   // its own site (dopamine.sylent.eu): our clan's links go there
   const fromAddress = (key) => new URLSearchParams(location.search).get(key)?.trim() || "";
@@ -19,7 +18,6 @@
   let onBoard = false;   // the scoreboard (?board)
   let shownScore = null; // the player's score (from their garage answer), for the rank pill in the header
   const CLAN_TAG = /^[\w-]{2,5}$/;
-  const NICKNAME = /^[\w-]{3,24}$/;
   const REFRESH_MS = 5 * 60000;
   const LIST_KEY = "wot.list";   // the garage's search, filters and sort, remembered in this browser
   const RECENT_KEY = "wot.recent";   // the players looked up in this browser, newest first
@@ -32,65 +30,13 @@
   const topFinder = document.getElementById("top-finder");
   const updated = document.getElementById("updated");
 
-  // --- Small helpers -----------------------------------------------------------------------------------
-
-  function make(tag, className = "", text = "") {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text !== "") element.textContent = text;
-    return element;
-  }
-  const numberFormat = new Intl.NumberFormat();
-  const number = (value) => numberFormat.format(Math.round(value));
-  const percent = (value) => `${value.toFixed(2)}%`;
-  const per = (total, battles) => (battles ? total / battles : 0);
-  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  function ago(seconds) {
-    let value = seconds - Date.now() / 1000;
-    for (const [size, unit] of [[60, "second"], [60, "minute"], [24, "hour"], [7, "day"], [4.345, "week"], [12, "month"], [Infinity, "year"]]) {
-      if (Math.abs(value) < size) return relative.format(Math.round(value), unit);
-      value /= size;
-    }
-    return "";
-  }
-  const memory = {
-    get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
-    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* fine */ } },
-  };
-  /** Only Wargaming's own picture addresses are used, always over https (the API gives some as http://). */
-  const safeImage = (src) => {
-    const secure = String(src ?? "").replace(/^http:\/\//, "https://");
-    return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
-  };
-
-  // Asking the helper (js/shared.js): answers are kept in this browser, shown at once next time, and
-  // stand in (marked as old) when Wargaming doesn't answer.
+  // The helpers, colours and names every page shares, and asking the helper (js/shared.js): answers are
+  // kept in this browser, shown at once next time, and stand in (marked as old) when Wargaming doesn't answer.
   const S = window.Spotted;
-  const ask = S.ask;
-
-  // --- Colours: WN8 and win rate, from weak to unicum ---------------------------------------------------
-
-  const WN8_TIERS = [
-    [0, "Beginner", "#9a9a9a"], [300, "Basic", "#d9534f"], [450, "Below average", "#f0883e"],
-    [650, "Average", "#e6c84a"], [900, "Good", "#7ccf5a"], [1200, "Very good", "#3fb950"],
-    [1600, "Great", "#4aa8ff"], [2000, "Unicum", "#b07cf5"], [2450, "Super unicum", "#d65cff"],
-  ];
-  const WIN_TIERS = [[0, "#d9534f"], [46, "#f0883e"], [48, "#e6c84a"], [50, "#7ccf5a"], [52, "#3fb950"], [55, "#4aa8ff"], [60, "#b07cf5"]];
-  const tierOf = (tiers, value) => tiers.filter((tier) => value >= tier[0]).at(-1) ?? tiers[0];
-  const wn8Colour = (value) => (value == null ? "var(--text-muted)" : tierOf(WN8_TIERS, value)[2]);
-  const winColour = (value) => tierOf(WIN_TIERS, value)[1];
-
-  // --- Names ------------------------------------------------------------------------------------------
-
-  const NATIONS = {
-    ussr: "USSR", germany: "Germany", usa: "USA", china: "China", france: "France", uk: "UK",
-    japan: "Japan", czech: "Czechoslovakia", sweden: "Sweden", poland: "Poland", italy: "Italy",
-  };
-  const TYPES = [
-    ["lightTank", "Light"], ["mediumTank", "Medium"], ["heavyTank", "Heavy"], ["AT-SPG", "Tank destroyer"], ["SPG", "Artillery"],
-  ];
-  const typeName = (type) => TYPES.find(([id]) => id === type)?.[1] ?? type;
-  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+  const {
+    API, NICKNAME, make, number, percent, per, ago, memory, safeImage, ask,
+    WN8_TIERS, tierOf, wn8Colour, winColour, NATIONS, TYPES, typeName, ROMAN,
+  } = S;
   const MASTERY = { 4: ["Ace Tanker", "ace"], 3: ["1st Class", "first"], 2: ["2nd Class", "second"], 1: ["3rd Class", "third"] };
 
   // --- The player ---------------------------------------------------------------------------------------
@@ -392,12 +338,7 @@
       const [label, kind] = MASTERY[tank.mastery];
       badges.appendChild(make("span", `badge badge--${kind}`, label));
     }
-    if (tank.marks) {
-      const marks = make("span", "marks");
-      marks.title = `${tank.marks} mark${tank.marks === 1 ? "" : "s"} of excellence`;
-      for (let i = 1; i <= 3; i++) marks.appendChild(make("span", `mark${i <= tank.marks ? " mark--on" : ""}`));
-      badges.appendChild(marks);
-    }
+    if (tank.marks) badges.appendChild(S.makeMarks(tank.marks));
     const numbers = make("dl", "tank-numbers");
     const pair = (into, label, value, colour) => {
       const dt = make("dt", "", label);
@@ -533,7 +474,7 @@
   /** The player's header and numbers: drawn the first time, swapped in after. */
   function showPlayer(player) {
     document.title = `${player.nickname} − Stats | Spotted`;
-    remember(player);
+    S.remember(player);
     const header = makeHeader(player);
     const stats = makeStats(player);
     if (!parts) {
@@ -858,17 +799,6 @@
     load();
   }
 
-  function remember(player) {
-    const entry = { nickname: player.nickname, accountId: player.accountId };
-    const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && item.accountId !== entry.accountId);
-    memory.set(RECENT_KEY, [entry, ...recent].slice(0, RECENT_MAX));
-    if (memory.get(MINE_KEY)?.accountId === entry.accountId) memory.set(MINE_KEY, entry);
-    const saved = memory.get(SAVED_KEY, []);
-    if (saved.some((item) => item?.accountId === entry.accountId)) {
-      memory.set(SAVED_KEY, saved.map((item) => (item?.accountId === entry.accountId ? entry : item)));
-    }
-  }
-
   // The heart (My profile) and the pushpin (saved), outlined when off and filled in when on (CSS), as on Cheevio.
   const PIN_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" '
     + 'stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">'
@@ -967,7 +897,7 @@
         <ul class="finder-list" role="listbox" hidden></ul>
       </div>
       <button class="finder-button" type="submit">Show stats</button>`;
-    wireFinder(form, "home");
+    wireFinder(form);
     hero.appendChild(form);
 
     const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
@@ -988,95 +918,10 @@
   }
 
   /** A search form (an input, a suggestion list and a button): suggests EU nicknames as you type. */
-  function wireFinder(form, id) {
-    const input = form.querySelector(".finder-input");
-    const list = form.querySelector(".finder-list");
-    if (!input || !list) return;
-    list.id = `finder-list-${id}`;
-    input.setAttribute("aria-controls", list.id);
-    const found = new Map();   // what each search gave, so typing back and forth doesn't ask again
-    let options = [];
-    let active = -1;
-    let timer = 0;
-    let latest = "";
+  /** The Stats page's search boxes (the top bar's, the home page's): the name chosen opens that player. */
+  const wireFinder = (form) => S.wireFinder(form, { clear: true, choose: (name) => go({ player: name }) });
 
-    function close() {
-      list.hidden = true;
-      input.setAttribute("aria-expanded", "false");
-      input.removeAttribute("aria-activedescendant");
-      active = -1;
-    }
-    function highlight(index) {
-      active = index;
-      [...list.children].forEach((item, i) => item.setAttribute("aria-selected", String(i === index)));
-      if (index >= 0) input.setAttribute("aria-activedescendant", `${list.id}-${index}`);
-      else input.removeAttribute("aria-activedescendant");
-    }
-    function open(players) {
-      options = players;
-      list.replaceChildren(...players.map((p, i) => {
-        const item = make("li", "finder-option", p.nickname);
-        item.id = `${list.id}-${i}`;
-        item.setAttribute("role", "option");
-        // mousedown, not click: it comes before the input loses focus (which closes the list).
-        item.addEventListener("mousedown", (event) => { event.preventDefault(); choose(p.nickname); });
-        return item;
-      }));
-      if (!players.length) { close(); return; }
-      list.hidden = false;
-      input.setAttribute("aria-expanded", "true");
-      highlight(-1);
-    }
-    function choose(name) {
-      if (!NICKNAME.test(name.trim())) return;
-      close();
-      input.value = "";
-      input.blur();
-      go({ player: name });
-    }
-    async function suggest(q) {
-      const key = q.toLowerCase();
-      if (!found.has(key)) {
-        try {
-          found.set(key, (await ask("/search", { q })).players ?? []);
-        } catch {
-          return;   // no suggestions; Enter still works
-        }
-      }
-      if (latest === q && document.activeElement === input) open(found.get(key));
-    }
-
-    input.addEventListener("input", () => {
-      clearTimeout(timer);
-      const q = input.value.trim();
-      latest = q;
-      if (!NICKNAME.test(q)) { close(); return; }
-      timer = setTimeout(() => suggest(q), 250);
-    });
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { close(); return; }
-      if (list.hidden || !options.length) return;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        // Cycles through the options and back to "none" (-1), which leaves what was typed.
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        const slots = options.length + 1;
-        highlight(((active + 1 + step + slots) % slots) - 1);
-      }
-    });
-    input.addEventListener("blur", close);
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const name = active >= 0 ? options[active].nickname : input.value.trim();
-      if (!NICKNAME.test(name)) {
-        input.focus();
-        return;
-      }
-      choose(name);
-    });
-  }
-
-  if (topFinder) wireFinder(topFinder, "top");
+  if (topFinder) wireFinder(topFinder);
   const statsLink = document.querySelector('#navbar [data-page="stats"]');
   const clanLink = document.querySelector('#navbar [data-page="clan"]');
   // Links inside Spotted (the logo, recent players) change the view without a reload.

@@ -455,7 +455,6 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   .stats--clan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .members-search { max-width: none; }
 }
-.hero--home { margin-top: 4rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
 
 /* 10. Spin (spin/index.html, js/spin.js) ----------------------------------------------------------------
    Whose garage on top; then the filters on the left and the wheel, its legend and what it landed on. */

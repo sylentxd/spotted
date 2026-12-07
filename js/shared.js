@@ -1,5 +1,5 @@
 /* Spotted (spotted.sylent.eu): shared.js
-   What the newer subpages (Compare, Marks, Milestones) have in common: small helpers, the
+   What every page (Stats, Spin, Marks, Compare, Wrapped, Milestones) has in common: small helpers, the
    colours and names, asking the helper (worker/wot.js), the player search box with suggestions, and the
    player looked up last anywhere on Spotted (localStorage "wot.recent", newest first). Sets window.Spotted. */
 
@@ -22,7 +22,7 @@
   const numberFormat = new Intl.NumberFormat();
   const number = (value) => numberFormat.format(Math.round(value));
   const decimal = (value, digits = 1) => new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-  const percent = (value) => `${value.toFixed(2)}%`;
+  const percent = (value, digits = 2) => `${value.toFixed(digits)}%`;
   const per = (total, battles) => (battles ? total / battles : 0);
   const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
   function ago(seconds) {
@@ -257,11 +257,15 @@
   }
   const developerFlair = (accountId) => (DEVELOPERS[accountId] ? makeFlair("developer", "Developer", DEVELOPERS[accountId]) : null);
 
-  const WN8_TIERS = [[0, "#9a9a9a"], [300, "#d9534f"], [450, "#f0883e"], [650, "#e6c84a"], [900, "#7ccf5a"],
-    [1200, "#3fb950"], [1600, "#4aa8ff"], [2000, "#b07cf5"], [2450, "#d65cff"]];
+  // [from, name, colour]: WN8's usual bands.
+  const WN8_TIERS = [
+    [0, "Beginner", "#9a9a9a"], [300, "Basic", "#d9534f"], [450, "Below average", "#f0883e"],
+    [650, "Average", "#e6c84a"], [900, "Good", "#7ccf5a"], [1200, "Very good", "#3fb950"],
+    [1600, "Great", "#4aa8ff"], [2000, "Unicum", "#b07cf5"], [2450, "Super unicum", "#d65cff"],
+  ];
   const WIN_TIERS = [[0, "#d9534f"], [46, "#f0883e"], [48, "#e6c84a"], [50, "#7ccf5a"], [52, "#3fb950"], [55, "#4aa8ff"], [60, "#b07cf5"]];
   const tierOf = (tiers, value) => tiers.filter((tier) => value >= tier[0]).at(-1) ?? tiers[0];
-  const wn8Colour = (value) => (value == null ? "var(--text-muted)" : tierOf(WN8_TIERS, value)[1]);
+  const wn8Colour = (value) => (value == null ? "var(--text-muted)" : tierOf(WN8_TIERS, value)[2]);
   const winColour = (value) => tierOf(WIN_TIERS, value)[1];
 
   const NATIONS = {
@@ -320,14 +324,29 @@
     const list = make("ul", "finder-list");
     list.setAttribute("role", "listbox");
     list.hidden = true;
-    list.id = `finder-list-${++finders}`;
-    input.setAttribute("aria-controls", list.id);
     box.append(input, list);
     const submit = make("button", "finder-button", button);
     submit.type = "submit";
     form.append(box, submit);
+    wireFinder(form, { choose });
+    form.input = input;
+    form.button = submit;
+    return form;
+  }
 
-    const found = new Map();
+  /**
+   * The suggestions and keys of a search form that has an .finder-input and a .finder-list (made by
+   * makeFinder, or written in a page's HTML). `choose(name)` gets a valid nickname; with `clear` the box
+   * is emptied after (the Stats page's top bar), otherwise it keeps the name.
+   */
+  function wireFinder(form, { choose, clear = false }) {
+    const input = form.querySelector(".finder-input");
+    const list = form.querySelector(".finder-list");
+    if (!input || !list) return;
+    if (!list.id) list.id = `finder-list-${++finders}`;
+    input.setAttribute("aria-controls", list.id);
+
+    const found = new Map();   // what each search gave, so typing back and forth doesn't ask again
     let options = [];
     let active = -1;
     let timer = 0;
@@ -347,7 +366,7 @@
     const pick = (name) => {
       if (!NICKNAME.test(name.trim())) { input.focus(); return; }
       close();
-      input.value = name.trim();
+      input.value = clear ? "" : name.trim();
       input.blur();
       choose(name.trim());
     };
@@ -357,6 +376,7 @@
         const item = make("li", "finder-option", p.nickname);
         item.id = `${list.id}-${i}`;
         item.setAttribute("role", "option");
+        // mousedown, not click: it comes before the input loses focus (which closes the list).
         item.addEventListener("mousedown", (event) => { event.preventDefault(); pick(p.nickname); });
         return item;
       }));
@@ -373,7 +393,7 @@
       timer = setTimeout(async () => {
         const key = q.toLowerCase();
         if (!found.has(key)) {
-          try { found.set(key, (await ask("/search", { q })).players ?? []); } catch { return; }
+          try { found.set(key, (await ask("/search", { q })).players ?? []); } catch { return; }   // no suggestions; Enter still works
         }
         if (typed === q && document.activeElement === input) open(found.get(key));
       }, 250);
@@ -383,6 +403,7 @@
       if (list.hidden || !options.length) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
+        // Cycles through the options and back to "none" (-1), which leaves what was typed.
         const slots = options.length + 1;
         highlight(((active + 1 + (event.key === "ArrowDown" ? 1 : -1) + slots) % slots) - 1);
       }
@@ -392,9 +413,6 @@
       event.preventDefault();
       pick(active >= 0 ? options[active].nickname : input.value);
     });
-    form.input = input;
-    form.button = submit;
-    return form;
   }
 
   /** A page's title and one line under it. */
@@ -407,8 +425,8 @@
   window.Spotted = {
     API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask, peek, same,
     makeFreshness, setFreshness, makeCopyLink,
-    wn8Colour, winColour, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
+    WN8_TIERS, WIN_TIERS, tierOf, wn8Colour, winColour, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
     RANKS, rankOf, SCORE_RULES, makeRankPill, makeFlair, developerFlair,
-    recent, latest, remember, followPlayer, makeFinder, makeHead,
+    recent, latest, remember, followPlayer, makeFinder, wireFinder, makeHead,
   };
 })();

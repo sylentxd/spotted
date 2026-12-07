@@ -12,53 +12,23 @@
 (() => {
   "use strict";
 
-  const API = String(window.WOT_API || "").replace(/\/+$/, "");
-  const NICKNAME = /^[\w-]{3,24}$/;
-  const RECENT_KEY = "wot.recent";   // the players looked up on Spotted, newest first (shared by every page)
   const SLIDE_MS = 7000;
   const MINUTES_PER_BATTLE = 5;      // for "time in battle": a rough average
   const BEST_MIN_BATTLES = 30;       // "best tank" needs at least this many battles in it
 
   const app = document.getElementById("app");
 
-  // --- Small helpers -----------------------------------------------------------------------------------
-
-  function make(tag, className = "", text = "") {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text !== "") element.textContent = text;
-    return element;
-  }
-  const numberFormat = new Intl.NumberFormat();
-  const number = (value) => numberFormat.format(Math.round(value));
-  const per = (total, battles) => (battles ? total / battles : 0);
-  const percent = (value, digits = 1) => `${value.toFixed(digits)}%`;
-  const safeImage = (src) => {
-    const secure = String(src ?? "").replace(/^http:\/\//, "https://");
-    return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
-  };
-  // Asking the helper (js/shared.js): answers kept in this browser stand in when Wargaming doesn't answer.
+  // The helpers, colours and names every page shares, and asking the helper (js/shared.js): answers kept
+  // in this browser stand in when Wargaming doesn't answer.
   const S = window.Spotted;
-  const ask = S.ask;
+  const { API, NICKNAME, make, number, per, percent, safeImage, ask, NATIONS, ROMAN, WN8_TIERS, WIN_TIERS, tierOf } = S;
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // --- Names and colours --------------------------------------------------------------------------------
 
-  const NATIONS = {
-    ussr: "USSR", germany: "Germany", usa: "USA", china: "China", france: "France", uk: "UK",
-    japan: "Japan", czech: "Czechoslovakia", sweden: "Sweden", poland: "Poland", italy: "Italy",
-  };
   const TYPES = { lightTank: "Light tanks", mediumTank: "Medium tanks", heavyTank: "Heavy tanks", "AT-SPG": "Tank destroyers", SPG: "Artillery" };
   const TYPE_ONE = { lightTank: "light tank", mediumTank: "medium tank", heavyTank: "heavy tank", "AT-SPG": "tank destroyer", SPG: "artillery" };
-  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
-  const WN8_TIERS = [
-    [0, "Beginner", "#9a9a9a"], [300, "Basic", "#d9534f"], [450, "Below average", "#f0883e"],
-    [650, "Average", "#e6c84a"], [900, "Good", "#7ccf5a"], [1200, "Very good", "#3fb950"],
-    [1600, "Great", "#4aa8ff"], [2000, "Unicum", "#b07cf5"], [2450, "Super unicum", "#d65cff"],
-  ];
-  const WIN_TIERS = [[0, "#d9534f"], [46, "#f0883e"], [48, "#e6c84a"], [50, "#7ccf5a"], [52, "#3fb950"], [55, "#4aa8ff"], [60, "#b07cf5"]];
-  const tierOf = (tiers, value) => tiers.filter((tier) => value >= tier[0]).at(-1) ?? tiers[0];
   // Each slide's glow, in turn.
   const HUES = ["#e6b450", "#d9534f", "#4aa8ff", "#3fb950", "#b07cf5", "#f0883e", "#e6b450", "#4aa8ff", "#d65cff", "#3fb950", "#f0883e", "#e6b450"];
 
@@ -67,62 +37,29 @@
   const head = make("header", "spin-head");
   head.append(make("h1", "spin-title", "Wrapped"),
     make("p", "spin-lead", "Your World of Tanks career, from the first battle to today, in a few slides."));
-  const form = make("form", "finder spin-player");
-  form.setAttribute("role", "search");
-  const input = make("input", "input finder-input");
-  input.type = "search";
-  input.placeholder = "Your nickname (EU server)";
-  input.setAttribute("aria-label", "Your World of Tanks nickname (EU server)");
-  input.spellcheck = false;
-  input.maxLength = 24;
-  const go = make("button", "finder-button", "Unwrap");
-  go.type = "submit";
-  const box = make("div", "finder-box");
-  box.appendChild(input);
-  form.append(box, go);
+  const fromAddress = new URLSearchParams(location.search).get("player")?.trim();
+  const form = S.makeFinder({
+    button: "Unwrap",
+    placeholder: "Your nickname (EU server)",
+    value: (fromAddress && NICKNAME.test(fromAddress) ? fromAddress : "") || S.latest(),
+    className: "spin-player",
+    choose: (name) => load(name),
+  });
+  const { input, button: go } = form;
   const status = make("p", "spin-status");
   const stage = make("section", "wrap");
   stage.hidden = true;
   app.replaceChildren(head, form, status, stage);
 
-  const fromAddress = new URLSearchParams(location.search).get("player")?.trim();
-  let recent = "";
-  try { recent = JSON.parse(localStorage.getItem(RECENT_KEY))?.[0]?.nickname ?? ""; } catch { /* fine */ }
-  input.value = (fromAddress && NICKNAME.test(fromAddress) ? fromAddress : "") || recent;
-
   let current = "";   // whose career is showing
 
   // Keep up with the player looked up elsewhere on Spotted: in another tab (the shared list changes),
   // or after coming back here with Back (the page is shown again as it was).
-  const latest = () => {
-    try { return JSON.parse(localStorage.getItem(RECENT_KEY))?.[0]?.nickname ?? ""; } catch { return ""; }
-  };
-  const followPlayer = () => {
-    const name = latest();
-    if (NICKNAME.test(name) && name.toLowerCase() !== String(current).toLowerCase() && true) {
-      input.value = name;
-      load(name);
-    }
-  };
-  window.addEventListener("storage", (event) => { if (event.key === RECENT_KEY) followPlayer(); });
-  window.addEventListener("pageshow", (event) => { if (event.persisted) followPlayer(); });
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const name = input.value.trim();
-    if (!NICKNAME.test(name)) { input.focus(); return; }
+  S.followPlayer((name) => {
+    if (name.toLowerCase() === current.toLowerCase()) return;
+    input.value = name;
     load(name);
   });
-
-  /** Put the player at the top of the shared "recent players" list (wot.recent, newest first): every
-      page (Stats, Spin, Wrapped) opens with whoever is on top, so a name typed on one carries over. */
-  function rememberPlayer(player) {
-    let recent = [];
-    try { recent = JSON.parse(localStorage.getItem(RECENT_KEY)) ?? []; } catch { /* fine */ }
-    const entry = { nickname: player.nickname, accountId: player.accountId };
-    recent = [entry, ...recent.filter((item) => item?.nickname && item.accountId !== entry.accountId)].slice(0, 8);
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* fine */ }
-  }
 
   async function load(name, fresh = false) {
     if (!API) { status.textContent = "The helper isn't set up yet (js/config.js)."; return; }
@@ -142,7 +79,7 @@
       current = player.nickname;
       document.title = `${player.nickname} − Wrapped | Spotted`;
       input.value = player.nickname;
-      rememberPlayer(player);
+      S.remember(player);
       status.replaceChildren(S.makeFreshness(player, () => load(player.nickname, true), 300));
       show(slides(player, played));
     } catch (error) {
@@ -238,7 +175,7 @@
       big(s.frags),
       line(`tanks destroyed: ${per(s.frags, s.battles).toFixed(2)} a battle, ${number(s.maxFrags)} in your best one.`),
       make("p", "wrap-medium", `${number(s.spotted)} spotted`),
-      line(`for your team, ${per(s.spotted, s.battles).toFixed(2)} a battle. You survived ${percent(per(s.survived, s.battles) * 100)} of your battles.`));
+      line(`for your team, ${per(s.spotted, s.battles).toFixed(2)} a battle. You survived ${percent(per(s.survived, s.battles) * 100, 1)} of your battles.`));
 
     // 5. Win rate and WN8.
     const wn8Tier = player.wn8 == null ? null : tierOf(WN8_TIERS, player.wn8);
@@ -259,7 +196,7 @@
       make("h2", "wrap-title wrap-title--tank", favourite.name),
       line(`Tier ${ROMAN[favourite.tier] ?? favourite.tier} ${TYPE_ONE[favourite.type] ?? ""}, ${NATIONS[favourite.nation] ?? favourite.nation}.`),
       make("p", "wrap-medium", `${number(favourite.battles)} battles`),
-      line(`${percent(per(favourite.battles, s.battles) * 100)} of everything you played, at ${percent(favouriteWin)} wins and ${number(per(favourite.damage, favourite.battles))} damage a battle.`));
+      line(`${percent(per(favourite.battles, s.battles) * 100, 1)} of everything you played, at ${percent(favouriteWin, 1)} wins and ${number(per(favourite.damage, favourite.battles))} damage a battle.`));
     if (favourite.premium) fav.querySelector(".wrap-title").classList.add("wrap-title--premium");
 
     // 7. Top five.
@@ -277,7 +214,7 @@
         tankPicture(best),
         make("h2", "wrap-title wrap-title--tank", best.name),
         make("p", "wrap-medium", `${number(best.wn8)} WN8`),
-        line(`${bestTier[1]} over ${number(best.battles)} battles, ${percent(per(best.wins, best.battles) * 100)} wins. Your best tank.`));
+        line(`${bestTier[1]} over ${number(best.battles)} battles, ${percent(per(best.wins, best.battles) * 100, 1)} wins. Your best tank.`));
       slide.querySelector(".wrap-medium").style.color = bestTier[2];
     }
 
@@ -292,12 +229,12 @@
     const all = tanks.reduce((total, tank) => total + tank.battles, 0);
     add("Where your heart is",
       make("p", "wrap-medium", nations[0][0]),
-      line(`is your nation: ${percent(per(nations[0][1], all) * 100)} of your battles.`),
-      bars(nations.slice(0, 5).map(([name, battles]) => [name, percent(per(battles, all) * 100), battles / nations[0][1]])));
+      line(`is your nation: ${percent(per(nations[0][1], all) * 100, 1)} of your battles.`),
+      bars(nations.slice(0, 5).map(([name, battles]) => [name, percent(per(battles, all) * 100, 1), battles / nations[0][1]])));
     add("Your style",
       make("p", "wrap-medium", types[0][0]),
-      line(`are what you play most: ${percent(per(types[0][1], all) * 100)} of your battles.`),
-      bars(types.map(([name, battles]) => [name, percent(per(battles, all) * 100), battles / types[0][1]])));
+      line(`are what you play most: ${percent(per(types[0][1], all) * 100, 1)} of your battles.`),
+      bars(types.map(([name, battles]) => [name, percent(per(battles, all) * 100, 1), battles / types[0][1]])));
 
     // 10. Marks and mastery.
     const marks = [0, 0, 0, 0];
