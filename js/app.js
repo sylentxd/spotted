@@ -21,6 +21,9 @@
   const LIST_KEY = "wot.list";   // the garage's search, filters and sort, remembered in this browser
   const RECENT_KEY = "wot.recent";   // the players looked up in this browser, newest first
   const RECENT_MAX = 8;
+  const MINE_KEY = "spotted.mine";     // the visitor's own player (the heart): { nickname, accountId }
+  const SAVED_KEY = "spotted.saved";   // players saved with the pin (at most SAVED_MAX), the same shape
+  const SAVED_MAX = 5;
 
   const app = document.getElementById("app");
   const topFinder = document.getElementById("top-finder");
@@ -566,6 +569,88 @@
     const entry = { nickname: player.nickname, accountId: player.accountId };
     const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && item.accountId !== entry.accountId);
     memory.set(RECENT_KEY, [entry, ...recent].slice(0, RECENT_MAX));
+    if (memory.get(MINE_KEY)?.accountId === entry.accountId) memory.set(MINE_KEY, entry);
+    const saved = memory.get(SAVED_KEY, []);
+    if (saved.some((item) => item?.accountId === entry.accountId)) {
+      memory.set(SAVED_KEY, saved.map((item) => (item?.accountId === entry.accountId ? entry : item)));
+    }
+  }
+
+  // The heart (My profile) and the pushpin (saved), outlined when off and filled in when on (CSS), as on Cheevio.
+  const PIN_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">'
+    + '<path class="again-pin-fill" d="M9.6 1.8l4.6 4.6-1.6.6-2.3 2.3.3 3.1-1.3 1.3-6.9-6.9 1.3-1.3 3.1.3 2.3-2.3z"/><path d="M5.2 10.8 1.8 14.2"/></svg>';
+  const HEART_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">'
+    + '<path class="again-pin-fill" d="M8 14.2S1.5 10.3 1.5 5.9A3.4 3.4 0 0 1 8 4.4a3.4 3.4 0 0 1 6.5 1.5c0 4.4-6.5 8.3-6.5 8.3z"/></svg>';
+
+  /**
+   * On the home page, each one click away: "My profile" (the heart), the saved players (the pin, at
+   * most SAVED_MAX), then the recent ones not saved. On each, the heart makes it "My profile" (or
+   * stops it being that) and the pin saves it (or unsaves it). Nothing when there are none.
+   */
+  function makeRecent() {
+    const valid = (item) => item?.nickname && NICKNAME.test(item.nickname);
+    const recent = memory.get(RECENT_KEY, []).filter(valid);
+    const mine = valid(memory.get(MINE_KEY)) ? memory.get(MINE_KEY) : null;
+    const saved = memory.get(SAVED_KEY, []).filter(valid);
+    const same = (a, b) => Boolean(a && b) && (a.accountId && b.accountId ? a.accountId === b.accountId
+      : a.nickname.toLowerCase() === b.nickname.toLowerCase());
+    const isSaved = (item) => saved.some((other) => same(other, item));
+    const others = saved.filter((item) => !same(item, mine));
+    const unsaved = recent.filter((item) => !same(item, mine) && !isSaved(item));
+    const box = make("div", "recent");
+    if (!mine && !others.length && !unsaved.length) return box;
+    const redraw = () => box.replaceWith(makeRecent());
+
+    const button = (kind, on, title, onClick) => {
+      const it = make("button", `again-pin again-pin--${kind}${on ? " is-on" : ""}`);
+      it.type = "button";
+      it.innerHTML = kind === "heart" ? HEART_ICON : PIN_ICON;   // our own SVGs
+      it.title = title;
+      it.setAttribute("aria-label", title);
+      it.setAttribute("aria-pressed", String(on));
+      it.addEventListener("click", onClick);
+      return it;
+    };
+    const chip = (item, where) => {
+      const row = make("div", `again-row again-row--${where}`);
+      const link = make("a", "recent-player");
+      link.href = `?player=${encodeURIComponent(item.nickname)}`;
+      link.dataset.nav = "";
+      link.appendChild(make("span", "again-name", item.nickname));
+      if (where === "mine") link.appendChild(make("span", "again-mine", "My profile"));
+      const isMine = where === "mine";
+      const heart = button("heart", isMine, isMine ? "Not my profile" : "This is my profile", () => {
+        if (isMine) memory.set(MINE_KEY, null);
+        else {
+          memory.set(MINE_KEY, item);
+          memory.set(SAVED_KEY, saved.filter((other) => !same(other, item)));   // it has its own place now
+        }
+        redraw();
+      });
+      row.append(link, heart);
+      if (!isMine) {
+        const on = where === "saved";
+        const full = !on && saved.length >= SAVED_MAX;
+        const pin = button("pin", on, on ? "Unsave" : full ? `Up to ${SAVED_MAX} saved: unsave one first` : "Save", () => {
+          if (on) memory.set(SAVED_KEY, saved.filter((other) => !same(other, item)));
+          else if (!full) memory.set(SAVED_KEY, [...saved, item]);
+          redraw();
+        });
+        if (full) pin.classList.add("is-full");
+        row.appendChild(pin);
+      }
+      return row;
+    };
+    const group = (label, items, where) => {
+      if (!items.length) return;
+      box.appendChild(make("span", "recent-label", label));
+      for (const item of items) box.appendChild(chip(item, where));
+    };
+    if (mine) box.appendChild(chip(mine, "mine"));
+    group(`Saved (${others.length}/${SAVED_MAX})`, others, "saved");
+    group("Looked up before", unsaved.slice(0, RECENT_MAX), "recent");
+    return box;
   }
 
   function showHome() {
@@ -593,17 +678,7 @@
     hero.appendChild(form);
 
     const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
-    if (recent.length) {
-      const box = make("div", "recent");
-      box.appendChild(make("span", "recent-label", "Looked up before"));
-      for (const item of recent) {
-        const link = make("a", "recent-player", item.nickname);
-        link.href = `?player=${encodeURIComponent(item.nickname)}`;
-        link.dataset.nav = "";
-        box.appendChild(link);
-      }
-      hero.appendChild(box);
-    }
+    hero.appendChild(makeRecent());
 
     if (CLAN) {
       const clan = make("a", "hero-clan", "See our clan →");
@@ -618,7 +693,9 @@
     if (!API) hero.appendChild(make("p", "hero-note hero-note--warn", "The helper isn't set up yet (js/config.js)."));
     app.replaceChildren(hero);
     // The player last looked up anywhere on Spotted (Spin and Wrapped too), ready to go.
-    if (recent.length) form.elements.player.value = recent[0].nickname;
+    const mine = memory.get(MINE_KEY);
+    if (mine?.nickname && NICKNAME.test(mine.nickname)) form.elements.player.value = mine.nickname;
+    else if (recent.length) form.elements.player.value = recent[0].nickname;
     else form.elements.player.focus();
   }
 

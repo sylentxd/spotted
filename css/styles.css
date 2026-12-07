@@ -306,8 +306,34 @@ select.input { cursor: pointer; }
 .hero-tagline-lead { display: block; margin-bottom: 0.35rem; color: var(--text); font-size: 1.15rem; font-weight: 600; }
 .hero-note { margin: 1.25rem 0 0; color: var(--text-muted); font-size: 0.8rem; }
 .hero-note--warn { color: #ff6b6b; }
-.recent { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.5rem; }
-.recent-label { flex-basis: 100%; color: var(--text-muted); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; }
+/* Players on the home page: "My profile" (the heart), then saved ones (the pin), then recent ones, as on
+   Cheevio. Heart and pin are outlined when off, filled in when on: red for the heart, gold for the pin. */
+.recent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 1.5rem; }
+.recent:empty { display: none; }
+.recent-label { flex-basis: 100%; margin-top: 0.4rem; color: var(--text-muted); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.again-row { display: inline-flex; align-items: center; gap: 0.15rem; }
+.again-row--mine { flex-basis: 100%; justify-content: center; }
+.again-row--mine .recent-player { border-color: rgba(196, 0, 20, 0.6); }
+.again-row--saved .recent-player { border-color: rgba(230, 180, 80, 0.4); }
+.again-mine { margin-left: 0.5rem; color: #c40014; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.again-pin {
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+  transition: color 0.2s, transform 0.2s;
+}
+.again-pin svg { display: block; }
+.again-pin--pin:hover { transform: rotate(-12deg); }
+.again-pin--heart:hover { transform: scale(1.15); }
+.again-pin--heart:hover, .again-pin--heart:focus-visible, .again-pin--heart.is-on { color: #c40014; outline: none; }
+.again-pin--pin:hover, .again-pin--pin:focus-visible, .again-pin--pin.is-on { color: var(--accent); outline: none; }
+.again-pin.is-on .again-pin-fill { fill: currentColor; }
+.again-pin.is-full { opacity: 0.35; cursor: not-allowed; }
+.again-pin.is-full:hover { color: var(--text-muted); transform: none; }
 .recent-player {
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--line);

@@ -225,6 +225,12 @@
     const entry = { nickname: player.nickname, accountId: player.accountId };
     const others = recent().filter((item) => item.accountId !== entry.accountId);
     memory.set(RECENT_KEY, [entry, ...others].slice(0, RECENT_MAX));
+    // The heart and the pins on the Stats page (js/app.js) follow a renamed player.
+    if (memory.get("spotted.mine", null)?.accountId === entry.accountId) memory.set("spotted.mine", entry);
+    const saved = memory.get("spotted.saved", []);
+    if (Array.isArray(saved) && saved.some((item) => item?.accountId === entry.accountId)) {
+      memory.set("spotted.saved", saved.map((item) => (item?.accountId === entry.accountId ? entry : item)));
+    }
   }
   /** Calls `change(name)` when another tab looks someone up, or this page comes back with Back. */
   function followPlayer(change) {
