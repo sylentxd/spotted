@@ -2,3 +2,6 @@
 .wrangler/
 node_modules/
 .dev.vars
+
+# The full-size background screenshots (about 390 MB): the site uses the web-sized copies in assets/bg/.
+assets/background/

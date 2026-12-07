@@ -1,17 +1,29 @@
-/* Spotted (spotted.sylent.eu): app.js
+/* Spotted (spotted.sylent.eu): app.js, Stats: the main page (index.html)
    The player's World of Tanks numbers (from the helper, worker/wot.js) and their garage: every tank
-   they've played, with search, filters and sorting. Everything is asked again every few minutes
-   while the page is in view, so it stays live. */
+   they've played, with search, filters and sorting; and a clan's page (?clan=TAG). Like Cheevio: with
+   no ?player=Name in the address it's a big search box for your own nickname (EU server) and the
+   players looked up before in this browser; on a player's page a small one in the top bar finds the
+   next. A player's
+   page is asked again every few minutes while it's in view, so it stays live. */
 
 (() => {
   "use strict";
 
   const API = String(window.WOT_API || "").replace(/\/+$/, "");
-  const PLAYER = new URLSearchParams(location.search).get("player") || window.WOT_PLAYER || "Sylentxd";
+  const CLAN = String(window.WOT_CLAN || "").trim();   // our clan
+  const CLAN_SITE = String(window.WOT_CLAN_SITE || "");   // its own site (dopamine.sylent.eu): our clan's links go there
+  const fromAddress = (key) => new URLSearchParams(location.search).get(key)?.trim() || "";
+  let playerName = "";   // "" when not on a player's page
+  let clanTag = "";      // "" when not on a clan page
+  const CLAN_TAG = /^[\w-]{2,5}$/;
+  const NICKNAME = /^[\w-]{3,24}$/;
   const REFRESH_MS = 5 * 60000;
   const LIST_KEY = "wot.list";   // the garage's search, filters and sort, remembered in this browser
+  const RECENT_KEY = "wot.recent";   // the players looked up in this browser, newest first
+  const RECENT_MAX = 8;
 
   const app = document.getElementById("app");
+  const topFinder = document.getElementById("top-finder");
   const updated = document.getElementById("updated");
 
   // --- Small helpers -----------------------------------------------------------------------------------
@@ -84,10 +96,44 @@
 
   // --- The player ---------------------------------------------------------------------------------------
 
+  /** A clan's colour from Wargaming ("#RRGGBB"), or nothing if it's anything else. */
+  const clanColour = (colour) => (/^#[0-9a-f]{6}$/i.test(colour) ? colour : "");
+
+  function makeEmblem(src, className) {
+    const safe = safeImage(src);
+    if (!safe) return null;
+    const image = make("img", className);
+    image.src = safe;
+    image.alt = "";
+    image.decoding = "async";
+    return image;
+  }
+
+  const isOurClan = (tag) => Boolean(CLAN_SITE) && String(tag).toLowerCase() === CLAN.toLowerCase();
+
+  /** [TAG] with the emblem, next to a player's name: goes to the clan's page (ours: its own site). */
+  function makeClanTag(clan) {
+    const link = make("a", "clan-tag");
+    if (isOurClan(clan.tag)) link.href = CLAN_SITE;
+    else {
+      link.href = `?clan=${encodeURIComponent(clan.tag)}`;
+      link.dataset.nav = "";
+    }
+    link.title = [clan.name, clan.role].filter(Boolean).join(" · ");
+    const emblem = makeEmblem(clan.emblem, "clan-tag-emblem");
+    if (emblem) link.appendChild(emblem);
+    const text = make("span", "", `[${clan.tag}]`);
+    if (clanColour(clan.color)) text.style.color = clanColour(clan.color);
+    link.appendChild(text);
+    return link;
+  }
+
   function makeHeader(player) {
     const header = make("header", "player");
     const title = make("div", "player-title");
-    title.append(make("h1", "player-name", player.nickname), make("span", "pill", "EU"));
+    title.append(make("h1", "player-name", player.nickname));
+    if (player.clan?.tag) title.appendChild(makeClanTag(player.clan));
+    title.appendChild(make("span", "pill", "EU"));
     if (player.rating) {
       const rating = make("span", "pill pill--rating", `${number(player.rating)} PR`);
       rating.title = "Wargaming's personal rating";
@@ -253,21 +299,29 @@
   let garage = null;
   let parts = null;
   let lastLoad = 0;
+  let loadCount = 0;   // a newer load (another player) makes an older one's answers stale
 
   async function load() {
     lastLoad = Date.now();
+    const mine = ++loadCount;
+    const stale = () => mine !== loadCount;
+    if (clanTag) return loadClan(stale);
+    if (!playerName) return;   // the home page: nothing to keep live
     if (!API) {
       app.replaceChildren(make("p", "message", "The helper isn't set up yet (js/config.js)."));
       return;
     }
     let player;
     try {
-      player = await ask("/player", { name: PLAYER });
+      player = await ask("/player", { name: playerName });
     } catch (error) {
+      if (stale()) return;
       if (!parts) app.replaceChildren(make("p", "message", error.message));
       return;   // a later try may work; what's on screen stays
     }
+    if (stale()) return;
     document.title = `${player.nickname} · Spotted`;
+    remember(player);
     const header = makeHeader(player);
     const stats = makeStats(player);
     if (!parts) {
@@ -282,13 +336,394 @@
     updated.textContent = `Updated ${new Date(player.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
     try {
       const { tanks } = await ask("/garage", { account: player.accountId });
+      if (stale()) return;
       garage.render(tanks ?? []);
     } catch (error) {
       console.warn("wot: no garage", error);   // the garage on screen (if any) stays
     }
   }
 
-  load();
+  // --- A clan's page ------------------------------------------------------------------------------------------
+
+  const MEMBER_SORTS = [
+    ["role", "Role", null],   // as the helper lists them: highest role first
+    ["nickname", "Player", (a, b) => a.nickname.localeCompare(b.nickname)],
+    ["battles", "Battles", (a, b) => b.battles - a.battles],
+    ["winrate", "Win rate", (a, b) => per(b.wins, b.battles) - per(a.wins, a.battles)],
+    ["damage", "Avg. damage", (a, b) => per(b.damage, b.battles) - per(a.damage, a.battles)],
+    ["rating", "PR", (a, b) => b.rating - a.rating],
+    ["last", "Last battle", (a, b) => b.lastBattle - a.lastBattle],
+    ["joined", "Joined", (a, b) => a.joined - b.joined],
+  ];
+  let clanView = null;   // { sort, search, members, table body, count } while on a clan page
+
+  async function loadClan(stale) {
+    if (!API) {
+      app.replaceChildren(make("p", "message", "The helper isn't set up yet (js/config.js)."));
+      return;
+    }
+    let clan;
+    try {
+      clan = await ask("/clan", { tag: clanTag });
+    } catch (error) {
+      if (stale()) return;
+      if (!clanView) app.replaceChildren(make("p", "message", error.message));
+      return;   // a later try may work; what's on screen stays
+    }
+    if (stale()) return;
+    document.title = `[${clan.tag}] ${clan.name} · Spotted`;
+    updated.textContent = `Updated ${new Date(clan.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+    const header = makeClanHeader(clan);
+    const stats = makeClanStats(clan);
+    if (!clanView || clanView.tag !== clanTag) {
+      clanView = makeMembers();
+      clanView.tag = clanTag;
+      clanView.parts = { header, stats };
+      app.replaceChildren(header, stats, clanView.section);
+    } else {
+      clanView.parts.header.replaceWith(header);
+      clanView.parts.stats.replaceWith(stats);
+      clanView.parts = { header, stats };
+    }
+    clanView.render(clan.members ?? []);
+  }
+
+  function makeClanHeader(clan) {
+    const header = make("header", "player clan-head");
+    const title = make("div", "player-title");
+    const emblem = makeEmblem(clan.emblem, "clan-emblem");
+    if (emblem) title.appendChild(emblem);
+    const name = make("h1", "player-name");
+    const tag = make("span", "clan-head-tag", `[${clan.tag}]`);
+    if (clanColour(clan.color)) tag.style.color = clanColour(clan.color);
+    name.append(tag, ` ${clan.name}`);
+    title.append(name, make("span", "pill", "EU"));
+    header.appendChild(title);
+    if (clan.motto) header.appendChild(make("p", "clan-motto", clan.motto));
+    const bits = [`${number(clan.count)} member${clan.count === 1 ? "" : "s"}`];
+    if (clan.leader) bits.push(`led by ${clan.leader}`);
+    if (clan.created) bits.push(`founded ${new Date(clan.created * 1000).getFullYear()}`);
+    header.appendChild(make("p", "player-meta", bits.join(" · ")));
+    return header;
+  }
+
+  /** The clan as a whole: battles, its win rate and damage over all its members' battles, PR, who's active. */
+  function makeClanStats(clan) {
+    const members = clan.members ?? [];
+    const sum = (key) => members.reduce((total, member) => total + member[key], 0);
+    const battles = sum("battles");
+    const rated = members.filter((member) => member.rating);
+    const weekAgo = Date.now() / 1000 - 7 * 86400;
+    const active = members.filter((member) => member.lastBattle > weekAgo).length;
+    const winRate = per(sum("wins"), battles) * 100;
+    const box = make("section", "stats");
+    const tile = (value, label, { colour, note } = {}) => {
+      const item = make("div", "stat");
+      const big = make("span", "stat-value", value);
+      if (colour) big.style.color = colour;
+      item.append(big, make("span", "stat-label", label));
+      if (note) item.title = note;
+      return item;
+    };
+    box.append(
+      tile(number(members.length), "Members"),
+      tile(percent(winRate), "Win rate", { colour: winColour(winRate), note: "Over all the members' battles together" }),
+      tile(number(per(sum("damage"), battles)), "Avg. damage", { note: "Over all the members' battles together" }),
+      tile(number(per(rated.reduce((total, member) => total + member.rating, 0), rated.length)), "Avg. PR", { note: "Wargaming's personal rating, the members' average" }),
+      tile(number(battles), "Battles"),
+      tile(`${active} / ${members.length}`, "Played this week", { note: "Members with a battle in the last 7 days" }),
+    );
+    box.classList.add("stats--clan");
+    return box;
+  }
+
+  function makeMembers() {
+    const view = { sort: "role", search: "", members: [] };
+    const section = make("section", "garage members");
+    const head = make("div", "garage-head");
+    const count = make("span", "garage-count");
+    head.append(make("h2", "section-title", "Members"), count);
+    const search = make("input", "input members-search");
+    search.type = "search";
+    search.placeholder = "Find a member";
+    search.setAttribute("aria-label", "Find a member");
+    search.addEventListener("input", () => { view.search = search.value.trim().toLowerCase(); draw(); });
+
+    const wrap = make("div", "table-wrap");
+    const table = make("table", "members-table");
+    const headRow = make("tr");
+    const buttons = [];
+    for (const [id, label] of MEMBER_SORTS) {
+      const th = make("th");
+      th.scope = "col";
+      if (["battles", "winrate", "damage", "rating"].includes(id)) th.className = "num";
+      const button = make("button", "sort-button", label);
+      button.type = "button";
+      button.addEventListener("click", () => { view.sort = id; draw(); });
+      buttons.push([id, th]);
+      th.appendChild(button);
+      headRow.appendChild(th);
+    }
+    const thead = make("thead");
+    thead.appendChild(headRow);
+    const tbody = make("tbody");
+    table.append(thead, tbody);
+    wrap.appendChild(table);
+    section.append(head, search, wrap);
+
+    function draw() {
+      const sorter = MEMBER_SORTS.find(([id]) => id === view.sort)[2];
+      const shown = view.members.filter((member) => !view.search || member.nickname.toLowerCase().includes(view.search));
+      if (sorter) shown.sort(sorter);
+      for (const [id, th] of buttons) th.setAttribute("aria-sort", id === view.sort ? (id === "nickname" || id === "role" || id === "joined" ? "ascending" : "descending") : "none");
+      count.textContent = shown.length === view.members.length ? `${number(view.members.length)} members` : `${number(shown.length)} of ${number(view.members.length)}`;
+      tbody.replaceChildren(...shown.map(makeMemberRow));
+      if (!shown.length) {
+        const row = make("tr");
+        const cell = make("td", "empty", view.members.length ? "No members match." : "No members.");
+        cell.colSpan = MEMBER_SORTS.length;
+        row.appendChild(cell);
+        tbody.appendChild(row);
+      }
+    }
+
+    return Object.assign(view, {
+      section,
+      render(members) { view.members = members; draw(); },
+    });
+  }
+
+  function makeMemberRow(member) {
+    const row = make("tr");
+    const cell = (content, className = "") => {
+      const td = make("td", className);
+      if (content instanceof Node) td.appendChild(content);
+      else td.textContent = content;
+      row.appendChild(td);
+      return td;
+    };
+    const winRate = per(member.wins, member.battles) * 100;
+    cell(member.roleName, "member-role");
+    const link = make("a", "member-name", member.nickname);
+    link.href = `?player=${encodeURIComponent(member.nickname)}`;
+    link.dataset.nav = "";
+    cell(link);
+    cell(number(member.battles), "num");
+    cell(member.battles ? percent(winRate) : "–", "num").style.color = member.battles ? winColour(winRate) : "";
+    cell(member.battles ? number(per(member.damage, member.battles)) : "–", "num");
+    cell(member.rating ? number(member.rating) : "–", "num");
+    cell(member.lastBattle ? ago(member.lastBattle) : "–", "muted");
+    cell(member.joined ? new Date(member.joined * 1000).toLocaleDateString() : "–", "muted");
+    return row;
+  }
+
+  // --- Home, recent players, and finding a player ----------------------------------------------------------
+
+  /**
+   * Go to a page: { player: "Name" }, { clan: "TAG" } or {} (home). The address changes, so it can be
+   * shared and Back works.
+   */
+  function go(params) {
+    const url = new URL(location.href);
+    url.search = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value).trim()])).toString();
+    if (url.href !== location.href) history.pushState(null, "", url);
+    route();
+    window.scrollTo(0, 0);
+  }
+
+  function route() {
+    clanView = null;
+    clanTag = CLAN_TAG.test(fromAddress("clan")) ? fromAddress("clan") : "";
+    // Our clan has its own site now: old ?clan=D4ME links go there.
+    if (clanTag && isOurClan(clanTag)) { location.replace(CLAN_SITE); return; }
+    playerName = clanTag ? "" : fromAddress("player");
+    parts = null;
+    garage = null;
+    updated.textContent = "";
+    // Invisible (not removed) on the home page, so the top bar is the same height on every page.
+    topFinder?.classList.toggle("finder--off", !playerName && !clanTag);
+    // The menu's "Stats" and "Clan [TAG]" links: lit on their own page.
+    const onClan = Boolean(clanTag) && clanTag.toLowerCase() === CLAN.toLowerCase();
+    for (const [link, here] of [[statsLink, !onClan], [clanLink, onClan]]) {
+      if (here) link?.setAttribute("aria-current", "page");
+      else link?.removeAttribute("aria-current");
+    }
+    if (!playerName && !clanTag) return showHome();
+    app.replaceChildren(make("p", "loading", "Loading…"));
+    load();
+  }
+
+  function remember(player) {
+    const entry = { nickname: player.nickname, accountId: player.accountId };
+    const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && item.accountId !== entry.accountId);
+    memory.set(RECENT_KEY, [entry, ...recent].slice(0, RECENT_MAX));
+  }
+
+  function showHome() {
+    loadCount++;   // a player's page still loading mustn't draw over the home page
+    document.title = "Spotted · World of Tanks stats";
+    const hero = make("section", "hero");
+    const title = make("h1", "hero-heading", "Stats");
+    const tagline = make("p", "hero-tagline");
+    tagline.append(make("strong", "hero-tagline-lead", "Your World of Tanks stats, live."),
+      "WN8, win rate, marks of excellence and every tank in your garage. Type your nickname to see yours.");
+    hero.append(title, tagline);
+
+    const form = make("form", "finder finder--big");
+    form.setAttribute("role", "search");
+    form.autocomplete = "off";
+    form.innerHTML = `
+      <div class="finder-box">
+        <input class="input finder-input" type="search" name="player" placeholder="Your nickname (EU server)"
+               aria-label="Your World of Tanks nickname (EU server)" spellcheck="false" maxlength="24"
+               role="combobox" aria-autocomplete="list" aria-expanded="false">
+        <ul class="finder-list" role="listbox" hidden></ul>
+      </div>
+      <button class="finder-button" type="submit">Show stats</button>`;
+    wireFinder(form, "home");
+    hero.appendChild(form);
+
+    const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
+    if (recent.length) {
+      const box = make("div", "recent");
+      box.appendChild(make("span", "recent-label", "Looked up before"));
+      for (const item of recent) {
+        const link = make("a", "recent-player", item.nickname);
+        link.href = `?player=${encodeURIComponent(item.nickname)}`;
+        link.dataset.nav = "";
+        box.appendChild(link);
+      }
+      hero.appendChild(box);
+    }
+
+    if (CLAN) {
+      const clan = make("a", "hero-clan", "See our clan →");
+      if (CLAN_SITE) clan.href = CLAN_SITE;
+      else {
+        clan.href = `?clan=${encodeURIComponent(CLAN)}`;
+        clan.dataset.nav = "";
+      }
+      hero.appendChild(clan);
+    }
+    hero.appendChild(make("p", "hero-note", "EU server only for now. Stats come from Wargaming's public API and refresh every few minutes."));
+    if (!API) hero.appendChild(make("p", "hero-note hero-note--warn", "The helper isn't set up yet (js/config.js)."));
+    app.replaceChildren(hero);
+    // The player last looked up anywhere on Spotted (Spin and Wrapped too), ready to go.
+    if (recent.length) form.elements.player.value = recent[0].nickname;
+    else form.elements.player.focus();
+  }
+
+  /** A search form (an input, a suggestion list and a button): suggests EU nicknames as you type. */
+  function wireFinder(form, id) {
+    const input = form.querySelector(".finder-input");
+    const list = form.querySelector(".finder-list");
+    if (!input || !list) return;
+    list.id = `finder-list-${id}`;
+    input.setAttribute("aria-controls", list.id);
+    const found = new Map();   // what each search gave, so typing back and forth doesn't ask again
+    let options = [];
+    let active = -1;
+    let timer = 0;
+    let latest = "";
+
+    function close() {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      active = -1;
+    }
+    function highlight(index) {
+      active = index;
+      [...list.children].forEach((item, i) => item.setAttribute("aria-selected", String(i === index)));
+      if (index >= 0) input.setAttribute("aria-activedescendant", `${list.id}-${index}`);
+      else input.removeAttribute("aria-activedescendant");
+    }
+    function open(players) {
+      options = players;
+      list.replaceChildren(...players.map((p, i) => {
+        const item = make("li", "finder-option", p.nickname);
+        item.id = `${list.id}-${i}`;
+        item.setAttribute("role", "option");
+        // mousedown, not click: it comes before the input loses focus (which closes the list).
+        item.addEventListener("mousedown", (event) => { event.preventDefault(); choose(p.nickname); });
+        return item;
+      }));
+      if (!players.length) { close(); return; }
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      highlight(-1);
+    }
+    function choose(name) {
+      if (!NICKNAME.test(name.trim())) return;
+      close();
+      input.value = "";
+      input.blur();
+      go({ player: name });
+    }
+    async function suggest(q) {
+      const key = q.toLowerCase();
+      if (!found.has(key)) {
+        try {
+          found.set(key, (await ask("/search", { q })).players ?? []);
+        } catch {
+          return;   // no suggestions; Enter still works
+        }
+      }
+      if (latest === q && document.activeElement === input) open(found.get(key));
+    }
+
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      latest = q;
+      if (!NICKNAME.test(q)) { close(); return; }
+      timer = setTimeout(() => suggest(q), 250);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { close(); return; }
+      if (list.hidden || !options.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        // Cycles through the options and back to "none" (-1), which leaves what was typed.
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const slots = options.length + 1;
+        highlight(((active + 1 + step + slots) % slots) - 1);
+      }
+    });
+    input.addEventListener("blur", close);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = active >= 0 ? options[active].nickname : input.value.trim();
+      if (!NICKNAME.test(name)) {
+        input.focus();
+        return;
+      }
+      choose(name);
+    });
+  }
+
+  if (topFinder) wireFinder(topFinder, "top");
+  const statsLink = document.querySelector('#navbar [data-page="stats"]');
+  const clanLink = document.querySelector('#navbar [data-page="clan"]');
+  // Links inside Spotted (the logo, recent players) change the view without a reload.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-nav]");
+    if (!link || event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(Object.fromEntries(new URL(link.href).searchParams));
+  });
+  window.addEventListener("popstate", route);
+  // A player looked up in another tab (any Spotted page): follow them here too, unless on a clan's page.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== RECENT_KEY || clanTag) return;
+    const name = memory.get(RECENT_KEY, [])[0]?.nickname ?? "";
+    if (!NICKNAME.test(name)) return;
+    if (!playerName) { showHome(); return; }
+    if (name.toLowerCase() !== playerName.toLowerCase()) go({ player: name });
+  });
+
+  route();
   setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
   // Back to the page after a while: ask again straight away (not more than once a minute).
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoad > 60000) load(); });
