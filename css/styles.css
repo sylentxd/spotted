@@ -14,7 +14,8 @@
   --line-hover: #4a4a4a;
   --accent: #e6b450;   /* the gun sight's gold */
   --green: #5bd08a;   /* just updated */
-  --red: #f5222d;      /* the logo's red: the page you're on and personal rating */
+  --red: #f5222d;      /* the logo's red: the page you're on, personal rating, and the buttons that do something */
+  --red-rgb: 245, 34, 45;
   --page: 100rem;      /* the page's width */
   color-scheme: dark;
 }
@@ -86,13 +87,14 @@ body {
   transition: color 0.2s, background 0.2s;
 }
 .nav-icon { flex-shrink: 0; width: 20px; height: 20px; color: var(--text-muted); transition: color 0.2s; }
-a.nav-item:hover, a.nav-item:focus-visible { background: #141414; color: var(--text); outline: none; }
+a.nav-item:hover, a.nav-item:focus-visible { color: var(--text); outline: none; }
 a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--red); }
-/* The page you're on: lit, with a red line under it. */
-.nav-item[aria-current="page"] { background: #141414; color: var(--text); }
+/* The page you're on: brighter, with a red line under it. */
+.nav-item[aria-current="page"] { color: var(--text); }
 .nav-item[aria-current="page"] .nav-icon { color: var(--red); }
-.nav-item[aria-current="page"]::after {
-  content: "";
+.nav-line { display: none; }
+.nav-item[aria-current="page"] .nav-line {
+  display: block;
   position: absolute;
   left: 0.85rem;
   right: 0.85rem;
@@ -100,6 +102,11 @@ a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--re
   height: 2px;
   border-radius: 2px;
   background: var(--red);
+}
+/* Going to another page, the red line slides from the old page's item to the new one's (js/nav.js). */
+.nav-line { transform-origin: left center; }
+.nav-line.is-sliding { transition: transform 0.4s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.navbar.is-arriving .nav-line { visibility: hidden; }
 }
 .nav-sep { flex-shrink: 0; width: 1px; height: 1.6rem; margin: 0 0.6rem; background: var(--line-hover); }
 /* Not built yet: dimmed, with [WIP] after the name. */
@@ -381,18 +388,18 @@ select.input { cursor: pointer; }
 .finder-button {
   min-height: 2.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid rgba(230, 180, 80, 0.5);
+  border: 1px solid rgba(var(--red-rgb), 0.55);
   border-radius: 0.5rem;
-  background: rgba(230, 180, 80, 0.1);
-  color: var(--accent);
+  background: rgba(var(--red-rgb), 0.12);
+  color: var(--red);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, border-color 0.2s;
 }
-.finder-button:hover, .finder-button:focus-visible { background: rgba(230, 180, 80, 0.2); outline: none; }
+.finder-button:hover, .finder-button:focus-visible { border-color: var(--red); background: rgba(var(--red-rgb), 0.22); outline: none; }
 .finder-list {
   position: absolute;
   z-index: 10;

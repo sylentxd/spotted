@@ -75,6 +75,8 @@
     if (item.ready && !item.nav && here.startsWith(href.replace(/index\.html$/, ""))) link.setAttribute("aria-current", "page");
     link.innerHTML = icon(item.id);
     link.appendChild(make("span", "nav-name", item.name));
+    // The red line under the page you're on (shown only there, css): it slides to the next page's item.
+    if (item.ready) link.appendChild(make("span", "nav-line"));
     if (!item.ready) {
       link.title = `${item.name}: work in progress`;
       link.appendChild(make("span", "nav-wip", "[WIP]"));
@@ -92,6 +94,47 @@
   right.appendChild(out);
   panel.append(brand, nav, right);
   bar.appendChild(panel);
+
+  // The red line slides to the new page: clicking another page's item keeps where the line was (in
+  // this tab, for a few seconds); the next page starts its line there and moves it into place. Works in
+  // every browser (no view transitions). The Stats page lights its item later (js/app.js), so the move
+  // waits for the page's scripts; until then the line is hidden, so it doesn't jump.
+  const LINE_KEY = "spotted.navLine";
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lineBox = (line) => {
+    const box = line.getBoundingClientRect();
+    const barBox = bar.getBoundingClientRect();
+    return { left: box.left - barBox.left, width: box.width };
+  };
+  panel.addEventListener("click", (event) => {
+    const link = event.target.closest("a.nav-item");
+    const line = bar.querySelector('[aria-current="page"] .nav-line');
+    const elsewhere = new URL(link?.href ?? location.href).origin !== location.origin;   // Our Clan, sylent.eu
+    if (!link || !line || elsewhere || link.getAttribute("aria-current") === "page") return;
+    try { sessionStorage.setItem(LINE_KEY, JSON.stringify({ ...lineBox(line), at: Date.now() })); } catch { /* fine */ }
+  });
+  let from = null;
+  try {
+    from = JSON.parse(sessionStorage.getItem(LINE_KEY));
+    sessionStorage.removeItem(LINE_KEY);
+  } catch { /* none */ }
+  if (from && !calm && Date.now() - from.at < 5000) {
+    bar.classList.add("is-arriving");
+    const slide = () => {
+      bar.classList.remove("is-arriving");
+      const line = bar.querySelector('[aria-current="page"] .nav-line');
+      if (!line) return;
+      const to = lineBox(line);
+      if (!to.width || (Math.abs(to.left - from.left) < 1 && Math.abs(to.width - from.width) < 1)) return;
+      line.style.transform = `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})`;
+      line.getBoundingClientRect();   // start there…
+      line.classList.add("is-sliding");
+      line.style.transform = "";     // …and move into place
+      line.addEventListener("transitionend", () => line.classList.remove("is-sliding"), { once: true });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", slide, { once: true });
+    else slide();
+  }
 
   // Status lines that say "Loading …" (they end in "…") get the little driving tank (css: .is-loading).
   const statuses = new MutationObserver(() => {

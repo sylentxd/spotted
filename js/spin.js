@@ -42,15 +42,33 @@
   // --- Names and colours --------------------------------------------------------------------------------
 
   const NATIONS = S.NATIONS;
-  // Each type's colour on the wheel (two shades, every other slice the lighter one).
+  // Each type's colours on the wheel: its main colour (the legend, the filters, the readout), the one
+  // every other slice takes, and the names' colour on them. Two palettes to choose from (WHEEL_PALETTE):
+  //   fire  coolors.co/palette/03071e-370617-6a040f-9d0208-d00000-dc2f02-e85d04-f48c06-faa307-ffba08
+  //   grey  coolors.co/palette/000000-111111-232323-343434-464646-575757-696969-7a7a7a
+  const WHEEL_PALETTE = "grey";
+  const DARK_TEXT = "rgba(3, 7, 30, 0.88)";
+  const LIGHT_TEXT = "rgba(255, 255, 255, 0.92)";
+  const PALETTES = {
+    fire: {
+      lightTank: ["#ffba08", "#faa307", DARK_TEXT],
+      mediumTank: ["#f48c06", "#e85d04", DARK_TEXT],
+      "AT-SPG": ["#dc2f02", "#d00000", LIGHT_TEXT],
+      heavyTank: ["#9d0208", "#6a040f", LIGHT_TEXT],
+      SPG: ["#370617", "#03071e", LIGHT_TEXT],
+    },
+    grey: {
+      lightTank: ["#7a7a7a", "#696969", LIGHT_TEXT],
+      mediumTank: ["#696969", "#575757", LIGHT_TEXT],
+      "AT-SPG": ["#575757", "#464646", LIGHT_TEXT],
+      heavyTank: ["#464646", "#343434", LIGHT_TEXT],
+      SPG: ["#343434", "#232323", LIGHT_TEXT],
+    },
+  };
   const TYPES = [
-    ["lightTank", "Light", "#4c7a3c", "#5a8c47"],
-    ["mediumTank", "Medium", "#36628a", "#41729c"],
-    ["heavyTank", "Heavy", "#7d3434", "#8f3e3e"],
-    ["AT-SPG", "Tank destroyer", "#7a6527", "#8c7530"],
-    ["SPG", "Artillery", "#594778", "#68558a"],
-  ];
-  const typeOf = (id) => TYPES.find(([type]) => type === id) ?? ["", id || "Tank", "#3a3a3a", "#454545"];
+    ["lightTank", "Light"], ["mediumTank", "Medium"], ["heavyTank", "Heavy"], ["AT-SPG", "Tank destroyer"], ["SPG", "Artillery"],
+  ].map(([id, name]) => [id, name, ...PALETTES[WHEEL_PALETTE][id]]);
+  const typeOf = (id) => TYPES.find(([type]) => type === id) ?? ["", id || "Tank", "#3a3a3a", "#454545", LIGHT_TEXT];
   const ROMAN = S.ROMAN;
   const MASTERY = { 4: "Ace Tanker", 3: "1st Class", 2: "2nd Class", 1: "3rd Class" };
 
@@ -532,12 +550,12 @@
     onWheel.forEach((tank, i) => {
       // Slice i starts at the top (−90°) and goes clockwise.
       const start = -Math.PI / 2 + i * slice;
-      const [, , colour, lighter] = typeOf(tank.type);
+      const [, , colour, other, ink] = typeOf(tank.type);
       ctx.beginPath();
       ctx.moveTo(centre, centre);
       ctx.arc(centre, centre, radius, start, start + slice);
       ctx.closePath();
-      ctx.fillStyle = i % 2 ? lighter : colour;
+      ctx.fillStyle = i % 2 ? other : colour;
       ctx.fill();
       if (onWheel.length <= 160) {
         ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
@@ -550,7 +568,7 @@
       ctx.rotate(start + slice / 2);
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.fillStyle = ink;
       ctx.font = `600 ${fontSize}px Geom, system-ui, sans-serif`;
       const room = radius * 0.62;
       let text = `${ROMAN[tank.tier] ?? ""} ${tank.short || tank.name}`;
