@@ -77,9 +77,17 @@
     return entry.data;
   }
 
+  // The owner (the helper's EXEMPT_IPS) has no Refresh cooldown: the helper says so ("free" in its
+  // answers, remembered here), and while a Refresh runs every question asks for a fresh answer (&fresh=1).
+  const FREE_KEY = "spotted.free";
+  let free = memory.get(FREE_KEY, false) === true;
+  let refreshing = 0;
+
   async function ask(path, params = {}) {
     if (!API) throw new Error("The helper isn't set up yet (js/config.js).");
     const key = cacheKey(path, params);
+    const query = new URLSearchParams(params);
+    if (free && refreshing) query.set("fresh", "1");
     const fallback = (message) => {
       const old = path === "/search" ? null : peek(path, params);
       if (!old) throw new Error(message);
@@ -88,13 +96,14 @@
     };
     let response;
     try {
-      response = await fetch(`${API}${path}?${new URLSearchParams(params)}`);
+      response = await fetch(`${API}${path}?${query}`);
     } catch {
       return fallback("Couldn't reach the helper. Check your connection and try again.");
     }
     const data = await response.json().catch(() => null);
     if (response.status >= 500 || (response.ok && !data)) return fallback(data?.error || "Wargaming didn't answer. Try again in a minute.");
     if (!response.ok) throw new Error(data?.error || "Wargaming didn't answer. Try again in a minute.");
+    if (typeof data.free === "boolean" && data.free !== free) { free = data.free; memory.set(FREE_KEY, free); }
     if (path !== "/search") keep(key, data);
     return data;
   }
@@ -129,7 +138,9 @@
         if (button.disabled) return;
         box.dataset.loading = "1";
         tickFreshness(box);
-        Promise.resolve(reload()).catch(() => {}).finally(() => {
+        refreshing++;
+        Promise.resolve().then(reload).catch(() => {}).finally(() => {
+          refreshing--;
           delete box.dataset.loading;
           tickFreshness(box);
         });
@@ -169,7 +180,7 @@
     box.classList.toggle("refresh--stale", stale && !loading);
     const button = box.querySelector(".refresh-button");
     if (!button) return;
-    const wait = stale ? 0 : Math.max(0, Math.ceil(at + Number(box.dataset.cooldown) - now));
+    const wait = stale || free ? 0 : Math.max(0, Math.ceil(at + Number(box.dataset.cooldown) - now));
     button.disabled = loading || wait > 0;
     const label = stale ? "↻ Try again" : wait > 0 ? `↻ Refresh in ${clock(wait)}` : "↻ Refresh";
     if (button.textContent !== label) button.textContent = label;
@@ -266,6 +277,43 @@
   const WIN_TIERS = [[0, "#d9534f"], [46, "#f0883e"], [48, "#e6c84a"], [50, "#7ccf5a"], [52, "#3fb950"], [55, "#4aa8ff"], [60, "#b07cf5"]];
   const tierOf = (tiers, value) => tiers.filter((tier) => value >= tier[0]).at(-1) ?? tiers[0];
   const wn8Colour = (value) => (value == null ? "var(--text-muted)" : tierOf(WN8_TIERS, value)[2]);
+  // WNX (tomato.gg's rating): the same colours as WN8, from the WNX that as many players reach as reach
+  // each WN8 step (tomato.gg's table of both by percentile): WN8 900 ≈ WNX 700, 2000 ≈ 1800.
+  const WNX_TIERS = [
+    [0, "Beginner", "#9a9a9a"], [125, "Basic", "#d9534f"], [250, "Below average", "#f0883e"],
+    [450, "Average", "#e6c84a"], [700, "Good", "#7ccf5a"], [1000, "Very good", "#3fb950"],
+    [1400, "Great", "#4aa8ff"], [1800, "Unicum", "#b07cf5"], [2300, "Super unicum", "#d65cff"],
+  ];
+  const wnxColour = (value) => (value == null ? "var(--text-muted)" : tierOf(WNX_TIERS, value)[2]);
+
+  // --- Better or worse than last time: ▲ and ▼ ------------------------------------------------------------
+  // The numbers shown for a player are kept in this browser (SEEN_KEY, the last SEEN_MAX players); the next
+  // time their profile opens, each number gets ▲ (better) or ▼ (worse) than then. Higher is better for
+  // every number compared. Kept as shown (rounded), so a change too small to see gets no arrow.
+
+  const SEEN_KEY = "spotted.lastSeen";   // { accountId: { at, stats: { name: value }, tanks: { id: { name: value } } } }
+  const SEEN_MAX = 30;
+
+  /** What was kept for this player the last time (or null). */
+  const lastSeen = (accountId) => memory.get(SEEN_KEY, {})[accountId] ?? null;
+
+  /** Keep what's shown now for next time: `part` is { stats } or { tanks } (the rest of the entry stays). */
+  function keepSeen(accountId, part) {
+    const all = memory.get(SEEN_KEY, {});
+    all[accountId] = { ...all[accountId], ...part, at: Date.now() };
+    const newest = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, SEEN_MAX);
+    memory.set(SEEN_KEY, Object.fromEntries(newest));
+  }
+
+  /** ▲ or ▼ for `now` against `before` (both as shown), its title saying what it was and when; null if the same. */
+  function makeChange(now, before, shown, at) {
+    if (!Number.isFinite(now) || !Number.isFinite(before) || now === before) return null;
+    const up = now > before;
+    const arrow = make("span", `trend trend--${up ? "up" : "down"}`, up ? "▲" : "▼");
+    arrow.title = `${up ? "Up" : "Down"} from ${shown(before)} when you last looked${at ? ` (${ago(at / 1000)})` : ""}`;
+    arrow.setAttribute("aria-label", arrow.title);
+    return arrow;
+  }
   const winColour = (value) => tierOf(WIN_TIERS, value)[1];
 
   const NATIONS = {
@@ -425,7 +473,7 @@
   window.Spotted = {
     API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask, peek, same,
     makeFreshness, setFreshness, makeCopyLink,
-    WN8_TIERS, WIN_TIERS, tierOf, wn8Colour, winColour, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
+    WN8_TIERS, WNX_TIERS, WIN_TIERS, tierOf, wn8Colour, wnxColour, winColour, lastSeen, keepSeen, makeChange, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
     RANKS, rankOf, SCORE_RULES, makeRankPill, makeFlair, developerFlair,
     recent, latest, remember, followPlayer, makeFinder, wireFinder, makeHead,
   };

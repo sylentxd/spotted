@@ -17,6 +17,10 @@
   let clanTag = "";      // "" when not on a clan page
   let onBoard = false;   // the scoreboard (?board)
   let shownScore = null; // the player's score (from their garage answer), for the rank pill in the header
+  // ▲ ▼: what was shown for each player the last time their profile was opened, before this visit (it stays
+  // the same through this visit; what's shown now is kept for next time).
+  const before = new Map();   // accountId → { at, stats, tanks } | null
+  const round = (value, digits = 0) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
   const CLAN_TAG = /^[\w-]{2,5}$/;
   const REFRESH_MS = 5 * 60000;
   const LIST_KEY = "wot.list";   // the garage's search, filters and sort, remembered in this browser
@@ -35,7 +39,8 @@
   const S = window.Spotted;
   const {
     API, NICKNAME, make, number, percent, per, ago, memory, safeImage, ask,
-    WN8_TIERS, tierOf, wn8Colour, winColour, NATIONS, TYPES, typeName, ROMAN,
+    WN8_TIERS, WNX_TIERS, tierOf, wn8Colour, wnxColour, winColour, NATIONS, TYPES, typeName, ROMAN,
+    lastSeen, keepSeen, makeChange,
   } = S;
   const MASTERY = { 4: ["Ace Tanker", "ace"], 3: ["1st Class", "first"], 2: ["2nd Class", "second"], 1: ["3rd Class", "third"] };
 
@@ -109,31 +114,56 @@
     return header;
   }
 
+  /** The numbers on a player's tiles that get ▲ ▼, as shown (rounded). */
+  function statNumbers(player) {
+    const s = player.stats;
+    return {
+      winRate: round(per(s.wins, s.battles) * 100, 2), wn8: player.wn8, wnx: player.wnx ?? null,
+      damage: round(per(s.damage, s.battles)), assist: round(s.assisted), xp: round(per(s.xp, s.battles)),
+      kills: round(per(s.frags, s.battles), 2), survival: round(per(s.survived, s.battles) * 100, 2),
+      hitRate: round(per(s.hits, s.shots) * 100, 2),
+    };
+  }
+
   function makeStats(player) {
     const s = player.stats;
-    const box = make("section", "stats");
-    const tile = (value, label, { colour, note } = {}) => {
+    const box = make("section", "stats stats--player");
+    const now = statNumbers(player);
+    const then = before.get(player.accountId);
+    // key: which number it is, for the ▲ ▼ against last time (shown with `shown`).
+    const tile = (value, label, { colour, note, key, shown = number } = {}) => {
       const item = make("div", "stat");
       const big = make("span", "stat-value", value);
       if (colour) big.style.color = colour;
+      const arrow = key ? makeChange(now[key], then?.stats?.[key], shown, then?.at) : null;
+      if (arrow) big.appendChild(arrow);
       item.append(big, make("span", "stat-label", label));
       if (note) item.title = note;
       return item;
     };
     const winRate = per(s.wins, s.battles) * 100;
-    const wn8Tier = player.wn8 == null ? null : tierOf(WN8_TIERS, player.wn8);
+    const rating = (value, tiers, about) => {
+      const tier = value == null ? null : tierOf(tiers, value);
+      return tier ? `${tier[1]}. ${about}` : "Couldn't be worked out right now.";
+    };
+    const fixed = (value) => value.toFixed(2);
     box.append(
       tile(number(s.battles), "Battles", { note: `${number(s.wins)} wins · ${number(s.losses)} losses · ${number(s.draws)} draws` }),
-      tile(percent(winRate), "Win rate", { colour: winColour(winRate) }),
+      tile(percent(winRate), "Win rate", { colour: winColour(winRate), key: "winRate", shown: percent }),
       tile(player.wn8 == null ? "–" : number(player.wn8), "WN8", {
-        colour: wn8Colour(player.wn8),
-        note: wn8Tier ? `${wn8Tier[1]}. WN8 compares damage, kills, spots, defence and wins with what's expected in the same tanks.` : "Couldn't be worked out right now.",
+        colour: wn8Colour(player.wn8), key: "wn8",
+        note: rating(player.wn8, WN8_TIERS, "WN8 compares damage, kills, spots, defence and wins with what's expected in the same tanks."),
       }),
-      tile(number(per(s.damage, s.battles)), "Avg. damage", { note: `Best: ${number(s.maxDamage)} damage in one battle` }),
-      tile(number(per(s.xp, s.battles)), "Avg. XP", { note: `Best: ${number(s.maxXp)} XP in one battle` }),
-      tile(per(s.frags, s.battles).toFixed(2), "Kills per battle", { note: `Best: ${number(s.maxFrags)} kills in one battle` }),
-      tile(percent(per(s.survived, s.battles) * 100), "Survival"),
-      tile(percent(per(s.hits, s.shots) * 100), "Hit rate", { note: `${number(s.hits)} hits from ${number(s.shots)} shots` }),
+      tile(player.wnx == null ? "–" : number(player.wnx), "WNX", {
+        colour: wnxColour(player.wnx), key: "wnx",
+        note: rating(player.wnx, WNX_TIERS, "WNX (tomato.gg's rating) compares damage with assisted damage, kills and spots with what a player around average does in the same tanks. Wins don't count."),
+      }),
+      tile(number(per(s.damage, s.battles)), "Avg. damage", { note: `Best: ${number(s.maxDamage)} damage in one battle`, key: "damage" }),
+      tile(number(s.assisted), "Avg. assist", { note: "Damage done by others to tanks you spotted or tracked, a battle", key: "assist" }),
+      tile(number(per(s.xp, s.battles)), "Avg. XP", { note: `Best: ${number(s.maxXp)} XP in one battle`, key: "xp" }),
+      tile(fixed(per(s.frags, s.battles)), "Kills per battle", { note: `Best: ${number(s.maxFrags)} kills in one battle`, key: "kills", shown: fixed }),
+      tile(percent(per(s.survived, s.battles) * 100), "Survival", { key: "survival", shown: percent }),
+      tile(percent(per(s.hits, s.shots) * 100), "Hit rate", { note: `${number(s.hits)} hits from ${number(s.shots)} shots`, key: "hitRate", shown: percent }),
     );
     return box;
   }
@@ -340,27 +370,36 @@
     }
     if (tank.marks) badges.appendChild(S.makeMarks(tank.marks));
     const numbers = make("dl", "tank-numbers");
-    const pair = (into, label, value, colour) => {
+    // key: which number it is, for the ▲ ▼ against last time (shown with `shown`).
+    const now = tankNumbers(tank);
+    const seen = before.get(parts?.player?.accountId);
+    const then = seen?.tanks?.[tank.id];
+    const pair = (into, label, value, colour, key, shown = number) => {
       const dt = make("dt", "", label);
       const dd = make("dd", "", value);
       if (colour) dd.style.color = colour;
+      const arrow = key && then ? makeChange(now[key], then[key], shown, seen.at) : null;
+      if (arrow) dd.appendChild(arrow);
       into.append(dt, dd);
     };
+    const fixed = (value) => value.toFixed(2);
     const winRate = per(tank.wins, tank.battles) * 100;
     pair(numbers, "Battles", number(tank.battles));
-    pair(numbers, "Win rate", percent(winRate), winColour(winRate));
-    pair(numbers, "WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8));
-    pair(numbers, "Damage", number(per(tank.damage, tank.battles)));
+    pair(numbers, "Win rate", percent(winRate), winColour(winRate), "winRate", percent);
+    pair(numbers, "WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8), "wn8");
+    pair(numbers, "WNX", tank.wnx == null ? "–" : number(tank.wnx), wnxColour(tank.wnx), "wnx");
+    pair(numbers, "Damage", number(per(tank.damage, tank.battles)), "", "damage");
     body.append(name, info, badges, numbers);
 
     // Clicked (or Enter): more numbers, and the tank on the other pages.
     const more = make("div", "tank-more");
     more.id = `tank-more-${tank.id}`;
     const extra = make("dl", "tank-numbers");
-    pair(extra, "Kills", per(tank.frags, tank.battles).toFixed(2));
-    pair(extra, "Spots", per(tank.spotted, tank.battles).toFixed(2));
-    pair(extra, "XP", number(per(tank.xp, tank.battles)));
-    pair(extra, "Survival", percent(per(tank.survived, tank.battles) * 100));
+    pair(extra, "Kills", fixed(per(tank.frags, tank.battles)), "", "kills", fixed);
+    pair(extra, "Spots", fixed(per(tank.spotted, tank.battles)), "", "spots", fixed);
+    if (tank.assisted != null) pair(extra, "Assist", number(per(tank.assisted, tank.battles)), "", "assist");
+    pair(extra, "XP", number(per(tank.xp, tank.battles)), "", "xp");
+    pair(extra, "Survival", percent(per(tank.survived, tank.battles) * 100), "", "survival", percent);
     const links = make("p", "tank-links");
     const who = encodeURIComponent(playerName);
     const link = (text, href) => Object.assign(make("a", "tank-link", text), { href });
@@ -417,7 +456,7 @@
       if (keptPlayer) {
         showPlayer(keptPlayer);
         const keptGarage = S.peek("/garage", { account: keptPlayer.accountId });
-        if (keptGarage) { garage.render(keptGarage.tanks ?? []); showScore(keptGarage.score); }
+        if (keptGarage) { garage.render(keptGarage.tanks ?? []); showScore(keptGarage.score); keepTanks(keptPlayer, keptGarage.tanks); }
       }
     }
     let player;
@@ -437,6 +476,7 @@
       if (stale()) return;
       garage.render(tanks ?? []);
       showScore(score);
+      keepTanks(player, tanks);
     } catch (error) {
       console.warn("wot: no garage", error);   // the garage on screen (if any) stays
     }
@@ -471,20 +511,38 @@
     slot.replaceChildren(pill);
   }
 
+  /** A tank's numbers that get ▲ ▼, as shown (rounded). */
+  function tankNumbers(tank) {
+    const b = tank.battles;
+    return {
+      winRate: round(per(tank.wins, b) * 100, 2), wn8: tank.wn8, wnx: tank.wnx ?? null, damage: round(per(tank.damage, b)),
+      kills: round(per(tank.frags, b), 2), spots: round(per(tank.spotted, b), 2),
+      assist: tank.assisted == null ? null : round(per(tank.assisted, b)), xp: round(per(tank.xp, b)),
+      survival: round(per(tank.survived, b) * 100, 2),
+    };
+  }
+
+  /** The tanks' numbers as shown, kept for the ▲ ▼ next time. */
+  function keepTanks(player, tanks) {
+    keepSeen(player.accountId, { tanks: Object.fromEntries((tanks ?? []).map((tank) => [tank.id, tankNumbers(tank)])) });
+  }
+
   /** The player's header and numbers: drawn the first time, swapped in after. */
   function showPlayer(player) {
     document.title = `${player.nickname} − Stats | Spotted`;
     S.remember(player);
+    if (!before.has(player.accountId)) before.set(player.accountId, lastSeen(player.accountId));
+    keepSeen(player.accountId, { stats: statNumbers(player) });
     const header = makeHeader(player);
     const stats = makeStats(player);
     if (!parts) {
       garage = makeGarage();
-      parts = { header, stats };
+      parts = { header, stats, player };
       app.replaceChildren(header, stats, garage.section);
     } else {
       parts.header.replaceWith(header);
       parts.stats.replaceWith(stats);
-      parts = { header, stats };
+      parts = { header, stats, player };
     }
   }
 

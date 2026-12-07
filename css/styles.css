@@ -192,6 +192,7 @@ body { background: transparent; }
 .player-meta { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1.75rem; }
+.stats--player { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stat {
   display: flex;
   flex-direction: column;
@@ -203,6 +204,10 @@ body { background: transparent; }
 }
 .stat[title] { cursor: help; }
 .stat-value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* ▲ better than the average player, ▼ worse (its title says what average is). */
+.trend { display: inline-block; margin-left: 0.3em; font-size: 0.5em; vertical-align: 0.35em; cursor: help; }
+.trend--up { color: #3fb950; }
+.trend--down { color: #d9534f; }
 .stat-label { color: var(--text-muted); font-size: 0.78rem; }
 
 /* 4. Garage ---------------------------------------------------------------------------------------------- */
@@ -313,9 +318,10 @@ select.input { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .badge--ace::after, .mark--on { animation: none; }
 }
-.tank-numbers { display: grid; grid-template-columns: repeat(4, auto); gap: 0.05rem 0.9rem; justify-content: start; margin: 0.15rem 0 0; }
+.tank-numbers { display: grid; grid-template-columns: repeat(5, auto); gap: 0.05rem 0.6rem; justify-content: start; margin: 0.15rem 0 0; }
 .tank-numbers dt { grid-row: 1; color: var(--text-muted); font-size: 0.62rem; }
-.tank-numbers dd { grid-row: 2; margin: 0; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tank-numbers dd { grid-row: 2; margin: 0; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tank-numbers .trend { margin-left: 0.15em; font-size: 0.6em; vertical-align: 0.25em; }
 
 /* 6. Small screens -------------------------------------------------------------------------------------- */
 @media (max-width: 760px) {

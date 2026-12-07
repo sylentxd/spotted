@@ -50,7 +50,9 @@
      GET /clanlog?tag=D4ME
        200 { "tag", "at", "since", "members": [{ "accountId", "nickname", "wn8", "score", "base", "multiplier",
                                                  "rank", "marks": [one, two, three], "aces", "detailAt",
-                                                 "week": { "battles", "wins", "wn8", "score" } | null }, …],
+                                                 "week": { "battles", "wins", "wn8", "score" } | null,
+                                                 "today" / "yesterday": { "battles", "wins", "damage", "frags",
+                                                 "spotted" } | null }, …], "today": "2026-12-07" (UTC),
              "feed": [{ "at", "type", "name", … }, …], "history": [{ "d", "members", "wn8", "wr", "score", "active" }, …] }
            What the scheduled job (below) has gathered about a clan in TRACKED_CLANS: each member's WN8 and
            Spotted score, how each changed since a week ago ("since": the day compared with), the clan's
@@ -87,15 +89,20 @@
 
    WN8: the community rating, from each tank's "expected values" (the table XVM publishes, kept for a
    day): a player's damage, kills, spots, defence and wins next to what's expected in the same tanks.
+   WNX: tomato.gg's newer rating (tomato.gg/wnx): damage with assisted damage (×0.67), kills and spots
+   against tomato.gg's own expected values (from players around average), no wins. Its expected values
+   are read from that page once a day (there's no file to download); without them WNX is null.
 
    Setup: see worker/README.md. Secret WOT_APPLICATION_ID; ALLOWED_ORIGINS lists the sites that may
-   read the answers; the EXEMPT_IPS secret (addresses, comma separated) may open /scoreboard and
-   /scoreboard/hide straight in the browser. */
+   read the answers; the EXEMPT_IPS secret (addresses, comma separated: the owner's) may open /scoreboard
+   and /scoreboard/hide straight in the browser, and has no Refresh cooldown: /player, /clan, /garage
+   and /medals say "free": true to them, and &fresh=1 skips the kept answer and asks Wargaming again. */
 
 import { DurableObject } from "cloudflare:workers";
 
 const API = "https://api.worldoftanks.eu/wot";
 const EXPECTED_URL = "https://static.modxvm.com/wn8-data-exp/json/wn8exp.json";
+const WNX_URL = "https://tomato.gg/wnx";
 const PLAYER_SECONDS = 5 * 60;
 const GARAGE_SECONDS = 10 * 60;
 const CLAN_SECONDS = 10 * 60;
@@ -113,14 +120,17 @@ export default {
     const owner = String(env.EXEMPT_IPS ?? "").split(",").map((ip) => ip.trim()).filter(Boolean).includes(visitor);
     // The owner may open /scoreboard and /scoreboard/hide straight in the browser (no Spotted page around it).
     const ownerReading = owner && url.pathname.startsWith("/scoreboard");
+    // The owner has no Refresh cooldown on the pages: &fresh=1 asks Wargaming again past the kept answer.
+    const fresh = owner && url.searchParams.has("fresh");
+    const you = { free: owner, fresh };
     if (!cors["Access-Control-Allow-Origin"] && !ownerReading) return reply({ error: "This helper only answers spotted.sylent.eu." }, 403, cors);
     if (!env.WOT_APPLICATION_ID) return reply({ error: "The helper has no Wargaming application ID." }, 502, cors);
     try {
-      if (url.pathname === "/player") return await player(url, env, ctx, cors);
-      if (url.pathname === "/clan") return await clan(url, env, ctx, cors);
+      if (url.pathname === "/player") return await player(url, env, ctx, cors, you);
+      if (url.pathname === "/clan") return await clan(url, env, ctx, cors, you);
       if (url.pathname === "/search") return await search(url, env, ctx, cors);
-      if (url.pathname === "/garage") return await garage(url, env, ctx, cors);
-      if (url.pathname === "/medals") return await medals(url, env, ctx, cors);
+      if (url.pathname === "/garage") return await garage(url, env, ctx, cors, you);
+      if (url.pathname === "/medals") return await medals(url, env, ctx, cors, you);
       if (url.pathname === "/roster") return await roster(url, env, ctx, cors);
       if (url.pathname === "/clanlog") return await clanLog(url, env, cors);
       if (url.pathname === "/scoreboard") return await scoreboard(url, env, ctx, cors);
@@ -147,7 +157,7 @@ export default {
 
 // --- /player ----------------------------------------------------------------------------------------
 
-async function player(url, env, ctx, cors) {
+async function player(url, env, ctx, cors, { free = false, fresh = false } = {}) {
   const name = String(url.searchParams.get("name") ?? "").trim();
   if (!/^[\w-]{3,24}$/.test(name)) return reply({ error: "Give ?name= (a World of Tanks nickname)." }, 400, cors);
   const accountId = await cached(ctx, `account/${name.toLowerCase()}`, async () => {
@@ -157,10 +167,11 @@ async function player(url, env, ctx, cors) {
   if (!accountId) return reply({ error: `No player called ${name} on the EU server.` }, 404, cors);
 
   const answer = await cached(ctx, `player/${accountId}`, async () => {
-    const [info, tanks, expected, membership] = await Promise.all([
+    const [info, tanks, expected, wnxExpected, membership] = await Promise.all([
       wg("account/info", { account_id: accountId }, env).then((data) => data?.[accountId]),
       tankStats(accountId, env),
       expectedValues(ctx),
+      wnxExpectedValues(ctx),
       // No clan shown if Wargaming's clan service doesn't answer: the rest still shows.
       wg("clans/accountinfo", { account_id: accountId }, env).then((data) => data?.[accountId]).catch(() => null),
     ]);
@@ -180,9 +191,10 @@ async function player(url, env, ctx, cors) {
         damage: num(all.damage_dealt), frags: num(all.frags), spotted: num(all.spotted),
         defended: num(all.dropped_capture_points), xp: num(all.xp), survived: num(all.survived_battles),
         hits: num(all.hits), shots: num(all.shots), maxDamage: num(all.max_damage), maxFrags: num(all.max_frags),
-        maxXp: num(all.max_xp), blocked: num(all.avg_damage_blocked),
+        maxXp: num(all.max_xp), blocked: num(all.avg_damage_blocked), assisted: num(all.avg_damage_assisted),
       },
       wn8: expected ? accountWn8(tanks, expected) : null,
+      wnx: wnxExpected ? accountWnx(tanks, wnxExpected) : null,
       clan: membership?.clan ? {
         id: num(membership.clan.clan_id),
         tag: String(membership.clan.tag ?? ""),
@@ -193,9 +205,9 @@ async function player(url, env, ctx, cors) {
       } : null,
       at: Math.floor(Date.now() / 1000),
     };
-  }, PLAYER_SECONDS);
+  }, PLAYER_SECONDS, fresh);
   if (!answer) return reply({ error: `No player called ${name} on the EU server.` }, 404, cors);
-  return reply(answer, 200, { ...cors, "Cache-Control": "no-store" });
+  return reply({ ...answer, free }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 // --- /clan -----------------------------------------------------------------------------------------
@@ -213,7 +225,7 @@ function clanIdOf(tag, env, ctx) {
   }, DAY);
 }
 
-async function clan(url, env, ctx, cors) {
+async function clan(url, env, ctx, cors, { free = false, fresh = false } = {}) {
   const tag = String(url.searchParams.get("tag") ?? "").trim();
   if (!/^[\w-]{2,5}$/.test(tag)) return reply({ error: "Give ?tag= (a clan tag)." }, 400, cors);
   const clanId = await clanIdOf(tag, env, ctx);
@@ -255,9 +267,9 @@ async function clan(url, env, ctx, cors) {
       }).sort((a, b) => rank(a.role) - rank(b.role) || a.nickname.localeCompare(b.nickname)),
       at: Math.floor(Date.now() / 1000),
     };
-  }, CLAN_SECONDS);
+  }, CLAN_SECONDS, fresh);
   if (!answer) return reply({ error: `No clan [${tag}] on the EU server.` }, 404, cors);
-  return reply(answer, 200, { ...cors, "Cache-Control": "no-store" });
+  return reply({ ...answer, free }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 /** A clan's emblem (64 px, else 32), over https. */
@@ -268,7 +280,7 @@ function emblem(emblems) {
 
 // --- /medals ---------------------------------------------------------------------------------------
 
-async function medals(url, env, ctx, cors) {
+async function medals(url, env, ctx, cors, { free = false, fresh = false } = {}) {
   const accountId = Number(url.searchParams.get("account"));
   if (!Number.isInteger(accountId) || accountId <= 0) return reply({ error: "Give ?account= (the account id)." }, 400, cors);
   const answer = await cached(ctx, `medals/${accountId}`, async () => {
@@ -298,8 +310,8 @@ async function medals(url, env, ctx, cors) {
       });
     }
     return { medals: list, at: Math.floor(Date.now() / 1000) };
-  }, GARAGE_SECONDS);
-  return reply(answer, 200, { ...cors, "Cache-Control": "no-store" });
+  }, GARAGE_SECONDS, fresh);
+  return reply({ ...answer, free }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 
@@ -516,10 +528,15 @@ async function updateLog(tag, env, ctx) {
   }
 
   // The day's snapshot (the first run of the day) and the day's point (every run: the latest).
+  // (A snapshot from before damage, kills and spots were kept is taken again: the day then counts from now.)
   const today = dayKey(now);
-  if (!state.snapshots[today]) {
+  const oldSnapshot = state.snapshots[today] && Object.values(state.snapshots[today]).some((item) => item.d == null);
+  if (!state.snapshots[today] || oldSnapshot) {
     state.snapshots[today] = Object.fromEntries(Object.values(members).map((member) =>
-      [member.accountId, { b: member.battles, w: member.wins, wn8: member.wn8 ?? null, s: member.detailAt ? member.score : null }]));
+      [member.accountId, {
+        b: member.battles, w: member.wins, d: member.damage, f: member.frags, sp: member.spotted,
+        wn8: member.wn8 ?? null, s: member.detailAt ? member.score : null,
+      }]));
     const keep = Object.keys(state.snapshots).sort().slice(-LOG_SNAPSHOT_DAYS);
     state.snapshots = Object.fromEntries(keep.map((day) => [day, state.snapshots[day]]));
   }
@@ -562,8 +579,16 @@ async function clanLog(url, env, cors) {
   const weekAgo = dayKey(state.at - 7 * DAY);
   const since = days.filter((day) => day <= weekAgo).at(-1) ?? days[0] ?? null;
   const then = since ? state.snapshots[since] : {};
+  // Today (since the day's first snapshot, just after midnight UTC) and yesterday (snapshot to snapshot):
+  // battles, wins, damage, kills and spots, for the MVP of the day. null without both ends.
+  const today = dayKey(state.at);
+  const yesterday = dayKey(state.at - DAY);
+  const dayOf = (from, to) => (from?.d != null && to?.d != null ? {
+    battles: to.b - from.b, wins: to.w - from.w, damage: to.d - from.d, frags: to.f - from.f, spotted: to.sp - from.sp,
+  } : null);
   const members = Object.values(state.members).map((member) => {
     const old = then[member.accountId];
+    const now = { b: member.battles, w: member.wins, d: member.damage, f: member.frags, sp: member.spotted };
     return {
       accountId: member.accountId, nickname: member.nickname, wn8: member.wn8 ?? null,
       score: member.detailAt ? member.score : null, base: member.base, multiplier: member.multiplier,
@@ -573,9 +598,11 @@ async function clanLog(url, env, cors) {
         wn8: member.wn8 != null && old.wn8 != null ? member.wn8 - old.wn8 : null,
         score: member.detailAt && old.s != null ? member.score - old.s : null,
       } : null,
+      today: dayOf(state.snapshots?.[today]?.[member.accountId], now),
+      yesterday: dayOf(state.snapshots?.[yesterday]?.[member.accountId], state.snapshots?.[today]?.[member.accountId]),
     };
   });
-  return reply({ tag: state.tag, at: state.at, since, members, feed: state.feed, history: state.history }, 200, { ...cors, "Cache-Control": "no-store" });
+  return reply({ tag: state.tag, at: state.at, since, today, members, feed: state.feed, history: state.history }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 
@@ -692,15 +719,16 @@ async function search(url, env, ctx, cors) {
 
 // --- /garage ----------------------------------------------------------------------------------------
 
-async function garage(url, env, ctx, cors) {
+async function garage(url, env, ctx, cors, { free = false, fresh = false } = {}) {
   const accountId = Number(url.searchParams.get("account"));
   if (!Number.isInteger(accountId) || accountId <= 0) return reply({ error: "Give ?account= (the account id)." }, 400, cors);
 
   const answer = await cached(ctx, `garage/${accountId}`, async () => {
-    const [tanks, marks, expected] = await Promise.all([
+    const [tanks, marks, expected, wnxExpected] = await Promise.all([
       tankStats(accountId, env),
       tankMarks(accountId, env),
       expectedValues(ctx),
+      wnxExpectedValues(ctx),
     ]);
     const info = await vehicles(tanks.map((tank) => tank.id), env, ctx);
     // The Spotted score, from the same numbers (the totals are the tanks' added up).
@@ -729,16 +757,17 @@ async function garage(url, env, ctx, cors) {
           // Wargaming gives these as http:// addresses; the same pictures are there over https.
           image: String(vehicle.images?.big_icon ?? vehicle.images?.small_icon ?? "").replace(/^http:\/\//, "https://"),
           battles: tank.battles, wins: tank.wins, damage: tank.damage, frags: tank.frags,
-          spotted: tank.spotted, xp: tank.xp, survived: tank.survived,
+          spotted: tank.spotted, xp: tank.xp, survived: tank.survived, assisted: tank.assisted,
           mastery: tank.mastery,
           marks: marks[tank.id] ?? 0,
           wn8: expected?.[tank.id] ? tankWn8(tank, expected[tank.id]) : null,
+          wnx: wnxExpected?.[tank.id] ? tankWnx(tank, wnxExpected[tank.id]) : null,
         };
       }),
       at: Math.floor(Date.now() / 1000),
     };
-  }, GARAGE_SECONDS);
-  return reply(answer, 200, { ...cors, "Cache-Control": "no-store" });
+  }, GARAGE_SECONDS, fresh);
+  return reply({ ...answer, free }, 200, { ...cors, "Cache-Control": "no-store" });
 }
 
 /** The player's totals in each tank (random battles): [{ id, battles, wins, damage, … }]. */
@@ -749,6 +778,8 @@ async function tankStats(accountId, env) {
     battles: num(tank.all?.battles), wins: num(tank.all?.wins), damage: num(tank.all?.damage_dealt),
     frags: num(tank.all?.frags), spotted: num(tank.all?.spotted), defended: num(tank.all?.dropped_capture_points),
     xp: num(tank.all?.xp), survived: num(tank.all?.survived_battles),
+    // Assisted damage (spotting and tracking), given per battle: null if Wargaming leaves it out.
+    assisted: tank.all?.avg_damage_assisted == null ? null : num(tank.all.avg_damage_assisted) * num(tank.all?.battles),
     mastery: num(tank.mark_of_mastery),
   }));
 }
@@ -844,6 +875,67 @@ function accountWn8(tanks, expected) {
   );
 }
 
+/** tomato.gg's WNX expected values, a battle: { tankId: { damage, frags, spots, assist } }; null if
+    unavailable. Read from the tanks in tomato.gg/wnx's page (written into it as tank_id:…,
+    expected_damage:…, expected_frags:…, expected_spots:…, expected_assistance:…). */
+async function wnxExpectedValues(ctx) {
+  try {
+    return await cached(ctx, "wnx-expected", async () => {
+      const response = await fetch(WNX_URL, { headers: { "User-Agent": "Spotted (spotted.sylent.eu)" } });
+      if (!response.ok) throw new Error(`WNX expected values: HTTP ${response.status}`);
+      const page = await response.text();
+      const values = {};
+      const row = /tank_id:(\d+),[^{}]*?expected_damage:([\d.]+),expected_frags:([\d.]+),expected_spots:([\d.]+),expected_assistance:([\d.]+)/g;
+      for (const [, id, damage, frags, spots, assist] of page.matchAll(row)) {
+        values[id] = { damage: Number(damage), frags: Number(frags), spots: Number(spots), assist: Number(assist) };
+      }
+      if (Object.keys(values).length < 100) throw new Error("WNX expected values: the page has changed");
+      return values;
+    }, DAY);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+/** WNX from actual and expected totals (tomato.gg's formula, tomato.gg/wnx → Implementation). */
+function wnx(actual, expected) {
+  if (!expected.damage || !expected.frags || !expected.spots) return null;
+  const rDamage = (actual.damage + actual.assist * 0.67) / (expected.damage + expected.assist * 0.67);
+  const cDamage = Math.max(0, Math.min(rDamage - 0.22, (rDamage - 0.22) / (1 - 0.22)));
+  const cFrag = Math.max(0, Math.min(cDamage + 0.4, (actual.frags / expected.frags - 0.12) / (1 - 0.12)));
+  const cSpot = Math.max(0, Math.min(cDamage + 0.2, (actual.spots / expected.spots - 0.38) / (1 - 0.38)));
+  const raw = 750 * cDamage + 200 * cFrag + 50 * cSpot;
+  return Math.round(raw * (raw / 1000) ** 0.45 * 1.65);
+}
+
+/** One tank's WNX (null without its assisted damage). */
+function tankWnx(tank, expected) {
+  if (!tank.battles || tank.assisted == null) return null;
+  const b = tank.battles;
+  return wnx(
+    { damage: tank.damage, frags: tank.frags, spots: tank.spotted, assist: tank.assisted },
+    { damage: expected.damage * b, frags: expected.frags * b, spots: expected.spots * b, assist: expected.assist * b },
+  );
+}
+
+/** The whole account's WNX: every tank with expected values, its battles added up (as tomato.gg does). */
+function accountWnx(tanks, expected) {
+  const actual = { damage: 0, frags: 0, spots: 0, assist: 0 };
+  const want = { damage: 0, frags: 0, spots: 0, assist: 0 };
+  let battles = 0;
+  for (const tank of tanks) {
+    const exp = expected[tank.id];
+    if (!exp || !tank.battles) continue;
+    if (tank.assisted == null) return null;   // Wargaming left out assisted damage: no honest WNX
+    const b = tank.battles;
+    actual.damage += tank.damage; actual.frags += tank.frags; actual.spots += tank.spotted; actual.assist += tank.assisted;
+    want.damage += exp.damage * b; want.frags += exp.frags * b; want.spots += exp.spots * b; want.assist += exp.assist * b;
+    battles += b;
+  }
+  return battles ? wnx(actual, want) : null;
+}
+
 // --- Shared -----------------------------------------------------------------------------------------
 
 /** A Wargaming API method's "data"; throws when Wargaming answers with an error. */
@@ -855,11 +947,11 @@ async function wg(method, params, env) {
   return body.data;
 }
 
-/** A value from the Worker's cache, or made by `make` and kept for `seconds`. */
-async function cached(ctx, key, make, seconds) {
+/** A value from the Worker's cache, or made by `make` and kept for `seconds` (`fresh`: made anew either way). */
+async function cached(ctx, key, make, seconds, fresh = false) {
   const cache = caches.default;
   const cacheKey = new Request(`https://wot.cache/${encodeURIComponent(key)}`);
-  const hit = await cache.match(cacheKey);
+  const hit = fresh ? null : await cache.match(cacheKey);
   if (hit) return hit.json();
   const value = await make();
   if (value != null) {
