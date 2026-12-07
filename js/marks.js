@@ -16,6 +16,9 @@
   const BET_BATTLES = 20;       // a best bet needs at least this many battles in the tank
 
   const fromAddress = new URLSearchParams(location.search).get("player")?.trim();
+  // ?tank=<id> (from a tank on the Stats page): that tank is shown and lit, once, when the marks are in.
+  let picked = Number(new URLSearchParams(location.search).get("tank")) || 0;   // still to scroll to
+  let lit = picked;   // stays lit through redraws
   let name = (fromAddress && S.NICKNAME.test(fromAddress) ? fromAddress : "") || S.latest();
   const settings = { show: "all", type: "all", ...S.memory.get(SETTINGS_KEY, {}) };
   let tanks = [];
@@ -80,6 +83,24 @@
     const who = make("div", "page-who");
     who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player), S.makeFreshness(shown, load, 600));
     body.replaceChildren(who, totals, bets(), grid());
+    showPicked();
+  }
+
+  /** The tank from ?tank=: scrolled to and lit (the filters let it through, for this visit only). */
+  function showPicked() {
+    if (!picked) return;
+    const tank = tanks.find((item) => item.id === picked);
+    picked = 0;
+    if (!tank) return;
+    const find = () => body.querySelector(`.marks-tank[data-tank="${tank.id}"]`);
+    if (!find()) {
+      settings.show = "all";
+      settings.type = "all";
+      body.querySelector(".marks-section:last-child")?.replaceWith(grid());
+    }
+    const item = find();
+    if (!item) return;
+    requestAnimationFrame(() => item.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   }
 
   /** Tanks without three marks yet where the player does best against what's expected (WN8). */
@@ -151,6 +172,8 @@
         const list = make("ul", "marks-grid");
         for (const tank of here) {
           const item = make("li", `marks-tank marks-tank--${tank.marks}${tank.premium ? " marks-tank--premium" : ""}`);
+          item.dataset.tank = String(tank.id);
+          if (tank.id === lit) item.classList.add("marks-tank--picked");
           item.title = `${tank.name} · ${typeName(tank.type)} · ${nationName(tank.nation)} · ${number(tank.battles)} battles`;
           const image = make("img", "marks-tank-image");
           image.src = safeImage(tank.image);

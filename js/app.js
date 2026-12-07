@@ -151,7 +151,7 @@
     meta.textContent = bits.join(" · ");
     if (bits.length) meta.append(" · ");
     meta.appendChild(S.makeFreshness(player, () => load(), 300));
-    title.appendChild(S.makeCopyLink(player, "pill pill--button"));
+    title.appendChild(S.makeCopyLink(player, "pill pill--button", { keepQuery: true }));   // with the garage's filters
     const scoreSlot = make("span", "score-slot");
     if (shownScore != null) {
       const pill = S.makeRankPill(shownScore, { href: "?board" });
@@ -204,11 +204,34 @@
     ["name", "Name", (a, b) => a.name.localeCompare(b.name)],
   ];
 
+  // The garage's filters and sort, also kept in the address (?player=Name&tier=10&type=heavyTank…) so a
+  // copied link shows the same list. Only what's not the default is written there.
+  const GARAGE_DEFAULTS = { search: "", tier: "all", type: "all", nation: "all", premium: "all", sort: "battles", dir: "desc" };
+  const GARAGE_PARAMS = { search: "q", tier: "tier", type: "type", nation: "nation", premium: "premium", sort: "sort", dir: "dir" };
+  const GARAGE_VALID = {
+    search: (value) => value.length <= 40,
+    tier: (value) => value === "all" || /^(?:[1-9]|10)$/.test(value),
+    type: (value) => value === "all" || TYPES.some(([id]) => id === value),
+    nation: (value) => value === "all" || value in NATIONS,
+    premium: (value) => ["all", "premium", "regular"].includes(value),
+    sort: (value) => SORTS.some(([id]) => id === value),
+    dir: (value) => value === "asc" || value === "desc",
+  };
+  const cleanGarage = (settings) => Object.fromEntries(Object.entries(GARAGE_DEFAULTS).map(([key, fallback]) => {
+    const value = String(settings[key] ?? fallback);
+    return [key, GARAGE_VALID[key](value) ? value : fallback];
+  }));
+
   function makeGarage() {
-    const settings = { search: "", tier: "all", type: "all", nation: "all", sort: "battles", ...memory.get(LIST_KEY, {}) };
-    settings.search = "";
-    if (!SORTS.some(([id]) => id === settings.sort)) settings.sort = "battles";
+    // The address wins when it has any of the garage's settings; otherwise what this browser remembers
+    // (but never the search: that's only for now).
+    const query = new URLSearchParams(location.search);
+    const fromUrl = Object.entries(GARAGE_PARAMS).some(([, param]) => query.has(param));
+    const settings = cleanGarage(fromUrl
+      ? Object.fromEntries(Object.entries(GARAGE_PARAMS).map(([key, param]) => [key, query.get(param)?.trim() ?? undefined]))
+      : { ...memory.get(LIST_KEY, {}), search: "" });
     let tanks = [];
+    const open = new Set();   // the tanks opened (their more numbers and links shown): kept through redraws
 
     const section = make("section", "garage");
     const head = make("div", "garage-head");
@@ -221,39 +244,89 @@
     search.type = "search";
     search.placeholder = "Find a tank";
     search.setAttribute("aria-label", "Find a tank");
+    search.value = settings.search;
+    const selects = {};
     const select = (label, options, key) => {
       const element = make("select", "input");
       element.setAttribute("aria-label", label);
       for (const [value, text] of options) element.appendChild(Object.assign(make("option", "", text), { value }));
       element.value = settings[key];
-      element.addEventListener("change", () => { settings[key] = element.value; save(); draw(); });
+      element.addEventListener("change", () => { settings[key] = element.value; changed(); });
+      selects[key] = element;
       return element;
     };
     const tierSelect = select("Tier", [["all", "All tiers"], ...ROMAN.slice(1, 11).reverse().map((roman, i) => [String(10 - i), `Tier ${roman}`])], "tier");
     const typeSelect = select("Type", [["all", "All types"], ...TYPES], "type");
     const nationSelect = select("Nation", [["all", "All nations"], ...Object.entries(NATIONS).sort((a, b) => a[1].localeCompare(b[1]))], "nation");
+    const premiumSelect = select("Premium or not", [["all", "Premium and regular"], ["premium", "Premium only"], ["regular", "Regular only"]], "premium");
+    const sortBox = make("div", "garage-sort");
     const sortSelect = select("Sort", SORTS.map(([id, label]) => [id, `Sort: ${label}`]), "sort");
-    search.addEventListener("input", () => { settings.search = search.value.trim().toLowerCase(); draw(); });
-    controls.append(search, tierSelect, typeSelect, nationSelect, sortSelect);
+    const flip = make("button", "input garage-flip");
+    flip.type = "button";
+    flip.addEventListener("click", () => { settings.dir = settings.dir === "asc" ? "desc" : "asc"; changed(); });
+    sortBox.append(sortSelect, flip);
+    let typing = 0;
+    search.addEventListener("input", () => {
+      settings.search = search.value.trim().toLowerCase();
+      draw();
+      clearTimeout(typing);
+      typing = setTimeout(save, 400);   // the address, once the typing stops
+    });
+    controls.append(search, tierSelect, typeSelect, nationSelect, premiumSelect, sortBox);
+
+    // Under the controls: the shown tanks added up (when it's not the whole garage), and a reset.
+    const bar = make("div", "garage-bar");
+    const summary = make("p", "garage-summary");
+    const reset = make("button", "garage-reset", "Reset filters");
+    reset.type = "button";
+    reset.addEventListener("click", () => {
+      Object.assign(settings, GARAGE_DEFAULTS);
+      search.value = "";
+      for (const [key, element] of Object.entries(selects)) element.value = settings[key];
+      changed();
+    });
+    bar.append(summary, reset);
 
     const list = make("ol", "tank-list");
-    section.append(head, controls, list);
+    section.append(head, controls, bar, list);
+
+    function changed() { save(); draw(); }
 
     function save() {
       const { search: _, ...kept } = settings;
       memory.set(LIST_KEY, kept);
+      const url = new URL(location.href);
+      for (const [key, param] of Object.entries(GARAGE_PARAMS)) {
+        if (settings[key] === GARAGE_DEFAULTS[key]) url.searchParams.delete(param);
+        else url.searchParams.set(param, settings[key]);
+      }
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
     }
 
     function draw() {
       const sorter = SORTS.find(([id]) => id === settings.sort)[2];
+      const ordered = settings.dir === "asc" ? (a, b) => sorter(b, a) : sorter;
+      const filtered = Object.entries(GARAGE_DEFAULTS).some(([key, value]) => key !== "sort" && key !== "dir" && settings[key] !== value);
       const shown = tanks.filter((tank) =>
         (settings.tier === "all" || tank.tier === Number(settings.tier))
         && (settings.type === "all" || tank.type === settings.type)
         && (settings.nation === "all" || tank.nation === settings.nation)
+        && (settings.premium === "all" || tank.premium === (settings.premium === "premium"))
         && (!settings.search || tank.name.toLowerCase().includes(settings.search) || tank.short.toLowerCase().includes(settings.search)))
-        .sort(sorter);
+        .sort(ordered);
       count.textContent = shown.length === tanks.length ? `${number(tanks.length)} tanks played` : `${number(shown.length)} of ${number(tanks.length)}`;
-      list.replaceChildren(...shown.map(makeTankCard));
+      const down = settings.dir === "desc";
+      flip.textContent = down ? "↓" : "↑";
+      flip.title = settings.sort === "name" ? (down ? "A to Z: click for Z to A" : "Z to A: click for A to Z")
+        : (down ? "Highest first: click for lowest first" : "Lowest first: click for highest first");
+      flip.setAttribute("aria-label", flip.title);
+      reset.hidden = Object.entries(GARAGE_DEFAULTS).every(([key, value]) => settings[key] === value);
+      summary.replaceChildren(...(filtered && shown.length ? summaryOf(shown) : []));
+      bar.hidden = reset.hidden && !summary.childNodes.length;
+      // A card with the keyboard's focus keeps it through the redraw (filters, or the numbers asked again).
+      const focused = list.contains(document.activeElement) ? document.activeElement.closest(".tank")?.dataset.tank : null;
+      list.replaceChildren(...shown.map((tank) => makeTankCard(tank, { search: settings.search, open })));
+      if (focused) list.querySelector(`.tank[data-tank="${focused}"]`)?.focus({ preventScroll: true });
       if (!shown.length) list.appendChild(make("li", "empty", tanks.length ? "No tanks match." : "No tanks yet."));
     }
 
@@ -263,7 +336,39 @@
     };
   }
 
-  function makeTankCard(tank) {
+  /** The shown tanks added up: battles, win rate, damage, and their WN8 weighed by battles. */
+  function summaryOf(shown) {
+    const sum = (key) => shown.reduce((total, tank) => total + (tank[key] ?? 0), 0);
+    const battles = sum("battles");
+    const rated = shown.filter((tank) => tank.wn8 != null);
+    const ratedBattles = rated.reduce((total, tank) => total + tank.battles, 0);
+    const wn8 = ratedBattles ? rated.reduce((total, tank) => total + tank.wn8 * tank.battles, 0) / ratedBattles : null;
+    const winRate = per(sum("wins"), battles) * 100;
+    const part = (label, value, colour, note) => {
+      const item = make("span", "garage-summary-part");
+      const strong = make("strong", "", value);
+      if (colour) strong.style.color = colour;
+      item.append(strong, ` ${label}`);
+      if (note) item.title = note;
+      return item;
+    };
+    const parts = [
+      part(battles === 1 ? "battle" : "battles", number(battles)),
+      part("win rate", percent(winRate), winColour(winRate)),
+      part("avg. damage", number(per(sum("damage"), battles))),
+    ];
+    if (wn8 != null) parts.push(part("WN8", `≈ ${number(wn8)}`, wn8Colour(wn8), "The tanks' WN8, weighed by battles: close to a real WN8 for these tanks, not the exact one."));
+    return parts.flatMap((item, index) => (index ? [make("span", "garage-summary-dot", "·"), item] : [item]));
+  }
+
+  /** `text` with the first `search` in it marked (for the garage's "Find a tank"). */
+  function marked(text, search) {
+    const at = search ? text.toLowerCase().indexOf(search) : -1;
+    if (at < 0) return [text];
+    return [text.slice(0, at), make("mark", "find-match", text.slice(at, at + search.length)), text.slice(at + search.length)].filter((part) => part !== "");
+  }
+
+  function makeTankCard(tank, { search = "", open = new Set() } = {}) {
     const item = make("li", `tank${tank.premium ? " tank--premium" : ""}`);
     const art = make("div", "tank-art");
     const src = safeImage(tank.image);
@@ -277,7 +382,8 @@
     }
     art.appendChild(make("span", "tank-tier", ROMAN[tank.tier] ?? String(tank.tier)));
     const body = make("div", "tank-body");
-    const name = make("h3", "tank-name", tank.name);
+    const name = make("h3", "tank-name");
+    name.append(...marked(tank.name, search));
     name.title = tank.name;
     const info = make("p", "tank-info", [typeName(tank.type), NATIONS[tank.nation] ?? tank.nation].filter(Boolean).join(" · ")
       + (tank.premium ? " · Premium" : ""));
@@ -293,18 +399,55 @@
       badges.appendChild(marks);
     }
     const numbers = make("dl", "tank-numbers");
-    const pair = (label, value, colour) => {
+    const pair = (into, label, value, colour) => {
       const dt = make("dt", "", label);
       const dd = make("dd", "", value);
       if (colour) dd.style.color = colour;
-      numbers.append(dt, dd);
+      into.append(dt, dd);
     };
     const winRate = per(tank.wins, tank.battles) * 100;
-    pair("Battles", number(tank.battles));
-    pair("Win rate", percent(winRate), winColour(winRate));
-    pair("WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8));
-    pair("Damage", number(per(tank.damage, tank.battles)));
+    pair(numbers, "Battles", number(tank.battles));
+    pair(numbers, "Win rate", percent(winRate), winColour(winRate));
+    pair(numbers, "WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8));
+    pair(numbers, "Damage", number(per(tank.damage, tank.battles)));
     body.append(name, info, badges, numbers);
+
+    // Clicked (or Enter): more numbers, and the tank on the other pages.
+    const more = make("div", "tank-more");
+    more.id = `tank-more-${tank.id}`;
+    const extra = make("dl", "tank-numbers");
+    pair(extra, "Kills", per(tank.frags, tank.battles).toFixed(2));
+    pair(extra, "Spots", per(tank.spotted, tank.battles).toFixed(2));
+    pair(extra, "XP", number(per(tank.xp, tank.battles)));
+    pair(extra, "Survival", percent(per(tank.survived, tank.battles) * 100));
+    const links = make("p", "tank-links");
+    const who = encodeURIComponent(playerName);
+    const link = (text, href) => Object.assign(make("a", "tank-link", text), { href });
+    if (tank.tier >= 5) links.appendChild(link("Marks", `marks/?player=${who}&tank=${tank.id}`));
+    links.appendChild(link("Milestones", `milestones/?player=${who}`));
+    links.appendChild(link("Compare", `compare/?a=${who}`));
+    more.append(extra, links);
+    body.appendChild(more);
+
+    item.dataset.tank = String(tank.id);
+    item.tabIndex = 0;
+    item.setAttribute("aria-controls", more.id);
+    const show = (on) => {
+      if (on) open.add(tank.id); else open.delete(tank.id);
+      item.classList.toggle("tank--open", on);
+      item.setAttribute("aria-expanded", String(on));
+      more.hidden = !on;
+    };
+    show(open.has(tank.id));
+    item.addEventListener("click", (event) => {
+      if (event.target.closest("a, .tank-more") || String(getSelection()).length) return;   // a link, the opened part, or selecting text
+      show(!open.has(tank.id));
+    });
+    item.addEventListener("keydown", (event) => {
+      if (event.target !== item || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      show(!open.has(tank.id));
+    });
     item.append(art, body);
     return item;
   }

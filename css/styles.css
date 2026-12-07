@@ -202,7 +202,21 @@ body { background: transparent; }
 .garage { margin-top: 2.5rem; }
 .garage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .garage-count { color: var(--text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.garage-controls { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
+.garage-controls { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 0.5rem; margin-bottom: 1rem; }
+/* The sort and its direction (↓ highest first, ↑ lowest first) side by side. */
+.garage-sort { display: flex; gap: 0.35rem; min-width: 0; }
+.garage-sort select { flex: 1; min-width: 0; }
+.input.garage-flip { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; color: var(--text-soft); font-size: 1rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+.input.garage-flip:hover, .input.garage-flip:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* Under the controls: the shown tanks added up, and "Reset filters". */
+.garage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: -0.35rem 0 1rem; }
+.garage-bar[hidden], .garage-reset[hidden], .tank-more[hidden] { display: none; }
+.garage-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.5rem; margin: 0; color: var(--text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.garage-summary strong { color: var(--text); font-weight: 600; }
+.garage-summary-part[title] { cursor: help; }
+.garage-summary-dot { color: var(--line-hover); }
+.garage-reset { margin-left: auto; padding: 0.25rem 0.7rem; border: 1px solid var(--line-hover); border-radius: 999px; background: transparent; color: var(--text-soft); font: inherit; font-size: 0.75rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+.garage-reset:hover, .garage-reset:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
 .input {
   width: 100%;
   min-height: 2.5rem;
@@ -231,6 +245,16 @@ select.input { cursor: pointer; }
   transition: border-color 0.2s, background 0.2s;
 }
 .tank:hover { border-color: var(--line-hover); background: var(--panel-hover); }
+/* A card opens on a click (or Enter): more numbers, and links to the tank on the other pages. */
+.tank { cursor: pointer; }
+.tank:focus-visible { border-color: var(--accent); outline: none; }
+.tank--open { border-color: var(--line-hover); background: var(--panel-hover); }
+.tank-more { display: grid; gap: 0.55rem; margin-top: 0.35rem; padding-top: 0.55rem; border-top: 1px solid var(--line); cursor: auto; }
+.tank-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+.tank-link { padding: 0.15rem 0.6rem; border: 1px solid var(--line-hover); border-radius: 999px; color: var(--text-soft); font-size: 0.72rem; text-decoration: none; transition: border-color 0.2s, color 0.2s; }
+.tank-link:hover, .tank-link:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+/* The part of a tank's name that matches "Find a tank". */
+.find-match { border-radius: 0.15rem; background: rgba(230, 180, 80, 0.25); color: inherit; }
 .tank--premium { border-color: rgba(230, 180, 80, 0.3); }
 .tank-art {
   position: relative;
@@ -290,7 +314,7 @@ select.input { cursor: pointer; }
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .garage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .garage-controls .input[type="search"] { grid-column: 1 / -1; }
+  .garage-controls .input[type="search"], .garage-sort { grid-column: 1 / -1; }
 }
 @media (max-width: 420px) {
   body { padding-right: 0.9rem; padding-left: 0.9rem; }
@@ -811,6 +835,8 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .marks-tank-image { width: 100%; aspect-ratio: 160 / 100; object-fit: contain; }
 .marks-tank-name { max-width: 100%; overflow: hidden; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .marks-tank--premium .marks-tank-name { color: var(--accent); }
+/* The tank opened from the Stats page (?tank=). */
+.marks-tank--picked { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 1rem rgba(245, 34, 45, 0.35); }
 
 /* 15. Milestones (milestones/index.html, js/milestones.js) ------------------------------------------------- */
 .miles-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }

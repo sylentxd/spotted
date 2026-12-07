@@ -177,13 +177,15 @@
   }
   setInterval(() => document.querySelectorAll(".refresh").forEach(tickFreshness), 1000);
 
-  /** A button that copies a link to this page for `player` (?player=Name). */
-  function makeCopyLink(player, className = "page-button") {
+  /** A button that copies a link to this page for `player` (?player=Name). With keepQuery the rest of the
+      address stays (the Stats page's garage filters). */
+  function makeCopyLink(player, className = "page-button", { keepQuery = false } = {}) {
     const button = make("button", className, "Copy link");
     button.type = "button";
     button.addEventListener("click", async () => {
       const link = new URL(location.href);
-      link.search = new URLSearchParams({ player: player.nickname });
+      if (!keepQuery) link.search = "";
+      link.searchParams.set("player", player.nickname);
       link.hash = "";
       try { await navigator.clipboard.writeText(link.href); button.textContent = "Link copied"; } catch { button.textContent = "Couldn't copy"; }
       setTimeout(() => { button.textContent = "Copy link"; }, 2000);
