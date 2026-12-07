@@ -93,6 +93,14 @@
   panel.append(brand, nav, right);
   bar.appendChild(panel);
 
+  // Status lines that say "Loading …" (they end in "…") get the little driving tank (css: .is-loading).
+  const statuses = new MutationObserver(() => {
+    for (const line of document.querySelectorAll(".page-status, .spin-status")) {
+      line.classList.toggle("is-loading", line.textContent.trim().endsWith("…"));
+    }
+  });
+  statuses.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
   // "Stats" opens the player looked up last anywhere on Spotted (shared by every page), not the search.
   const stats = nav.querySelector('[data-page="stats"]');
   const syncStats = () => {

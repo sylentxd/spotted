@@ -61,7 +61,7 @@
       const player = await ask("/player", { name });
       if (load !== loads) return;
       S.remember(player);
-      document.title = `${player.nickname} · Milestones · Spotted`;
+      document.title = `${player.nickname} − Milestones | Spotted`;
       status.textContent = "";
       const medalBox = make("section", "miles-section");
       const tankBox = make("section", "miles-section");

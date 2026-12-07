@@ -13,6 +13,7 @@
   --line: #1f1f1f;
   --line-hover: #4a4a4a;
   --accent: #e6b450;   /* the gun sight's gold */
+  --red: #f5222d;      /* the logo's red: the page you're on and personal rating */
   --page: 100rem;      /* the page's width */
   color-scheme: dark;
 }
@@ -31,6 +32,17 @@ body {
 }
 #app { width: min(100%, var(--page)); flex: 1; }
 .loading, .message { margin: 4rem 0; color: var(--text-muted); text-align: center; }
+/* Loading: a little tank driving forward (assets/tank-loader.svg animates itself) above the words,
+   or before them in a status line while it says "Loading …" (js/nav.js marks those). */
+.loading::before, .is-loading::before {
+  content: "";
+  display: block;
+  width: 7rem;
+  height: 3.5rem;
+  margin: 0 auto 0.6rem;
+  background: url("../assets/tank-loader.svg") center / contain no-repeat;
+}
+.is-loading::before { display: inline-block; width: 3.2rem; height: 1.6rem; margin: 0 0.5rem 0 0; vertical-align: middle; }
 .section-title { margin: 0; color: var(--text-soft); font-size: 1rem; font-weight: 500; }
 
 /* 2. The menu (js/nav.js) and the footer -------------------------------------------------------------------
@@ -77,7 +89,7 @@ a.nav-item:hover, a.nav-item:focus-visible { background: #141414; color: var(--t
 a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--accent); }
 /* The page you're on: lit, with a gold line under it. */
 .nav-item[aria-current="page"] { background: #141414; color: var(--text); }
-.nav-item[aria-current="page"] .nav-icon { color: var(--accent); }
+.nav-item[aria-current="page"] .nav-icon { color: var(--red); }
 .nav-item[aria-current="page"]::after {
   content: "";
   position: absolute;
@@ -86,7 +98,7 @@ a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--ac
   bottom: 0.2rem;
   height: 2px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--red);
 }
 .nav-sep { flex-shrink: 0; width: 1px; height: 1.6rem; margin: 0 0.6rem; background: var(--line-hover); }
 /* Not built yet: dimmed, with [WIP] after the name. */
@@ -168,7 +180,7 @@ body { background: transparent; }
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.pill--rating { border-color: rgba(230, 180, 80, 0.5); background: rgba(230, 180, 80, 0.1); color: var(--accent); cursor: help; font-variant-numeric: tabular-nums; }
+.pill--rating { border-color: rgba(245, 34, 45, 0.5); background: rgba(245, 34, 45, 0.1); color: var(--red); cursor: help; font-variant-numeric: tabular-nums; }
 .player-meta { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1.75rem; }
@@ -242,14 +254,33 @@ select.input { cursor: pointer; }
 .tank-info { margin: 0; color: var(--text-muted); font-size: 0.72rem; }
 .tank-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 1.25rem; }
 .badge { padding: 0.1rem 0.5rem; border: 1px solid; border-radius: 999px; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
-.badge--ace { border-color: rgba(230, 180, 80, 0.55); background: rgba(230, 180, 80, 0.12); color: var(--accent); }
+.badge--ace { position: relative; overflow: hidden; border-color: rgba(230, 180, 80, 0.7); background: rgba(230, 180, 80, 0.16); color: #ffd27a; box-shadow: 0 0 0.6rem rgba(230, 180, 80, 0.35); text-shadow: 0 0 0.4rem rgba(255, 210, 122, 0.6); }
+/* Ace Tanker shines: a streak of light crosses it every few seconds. */
+.badge--ace::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 245, 210, 0.75), transparent);
+  transform: skewX(-20deg);
+  animation: ace-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ace-shine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
 .badge--first { border-color: rgba(200, 200, 210, 0.45); color: #d0d4da; }
 .badge--second { border-color: rgba(200, 140, 80, 0.45); color: #d39a62; }
 .badge--third { border-color: rgba(140, 140, 140, 0.4); color: #9a9a9a; }
 /* Marks of excellence: three small stripes, lit as many as earned. */
 .marks { display: inline-flex; gap: 0.15rem; cursor: help; }
 .mark { width: 0.35rem; height: 0.85rem; border-radius: 0.1rem; background: #262626; transform: skewX(-15deg); }
-.mark--on { background: var(--accent); box-shadow: 0 0 0.35rem rgba(230, 180, 80, 0.5); }
+/* Lit marks: bright gold with a glow that breathes. */
+.mark--on { background: linear-gradient(to bottom, #ffe09a, var(--accent) 55%, #c98d2c); box-shadow: 0 0 0.5rem rgba(230, 180, 80, 0.85), 0 0 0.15rem rgba(255, 224, 154, 0.9); animation: mark-glow 2.4s ease-in-out infinite alternate; }
+@keyframes mark-glow { from { box-shadow: 0 0 0.3rem rgba(230, 180, 80, 0.55), 0 0 0.1rem rgba(255, 224, 154, 0.7); } to { box-shadow: 0 0 0.75rem rgba(230, 180, 80, 0.95), 0 0 0.2rem rgba(255, 224, 154, 1); } }
+@media (prefers-reduced-motion: reduce) {
+  .badge--ace::after, .mark--on { animation: none; }
+}
 .tank-numbers { display: grid; grid-template-columns: repeat(4, auto); gap: 0.05rem 0.9rem; justify-content: start; margin: 0.15rem 0 0; }
 .tank-numbers dt { grid-row: 1; color: var(--text-muted); font-size: 0.62rem; }
 .tank-numbers dd { grid-row: 2; margin: 0; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }

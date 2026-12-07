@@ -141,7 +141,7 @@
       const played = (tanks ?? []).filter((tank) => tank.battles > 0);
       if (!player.stats?.battles || !played.length) throw new Error(`${player.nickname} hasn't played any random battles yet.`);
       current = player.nickname;
-      document.title = `Wrapped · ${player.nickname} · Spotted`;
+      document.title = `${player.nickname} − Wrapped | Spotted`;
       input.value = player.nickname;
       rememberPlayer(player);
       status.textContent = "";

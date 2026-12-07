@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 70" width="140" height="70">
+  <!-- Spotted's loading icon: a little tank driving forward (to the right). The ground slides back, the
+       tracks roll, the wheels turn, the hull bobs and puffs of exhaust drift off behind. -->
+  <style>
+    .ground { stroke: #3a3a3a; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 10 12; animation: ground 0.45s linear infinite; }
+    @keyframes ground { to { stroke-dashoffset: 22; } }
+    .tread { fill: #1c1c1c; stroke: #5a5a5a; stroke-width: 2.4; stroke-dasharray: 3 3; animation: tread 0.45s linear infinite; }
+    @keyframes tread { to { stroke-dashoffset: -12; } }
+    .wheel { transform-box: fill-box; transform-origin: center; animation: wheel 0.45s linear infinite; }
+    @keyframes wheel { to { transform: rotate(360deg); } }
+    .hull { animation: bob 0.22s ease-in-out infinite alternate; }
+    @keyframes bob { to { transform: translateY(-1.2px); } }
+    .puff { fill: #555; opacity: 0; animation: puff 0.9s ease-out infinite; }
+    .puff2 { animation-delay: 0.3s; }
+    .puff3 { animation-delay: 0.6s; }
+    @keyframes puff { 0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(-16px, -6px) scale(1.6); } }
+    .puff { transform-box: fill-box; transform-origin: center; }
+  </style>
+  <line class="ground" x1="2" y1="64" x2="138" y2="64"/>
+  <circle class="puff" cx="22" cy="38" r="3"/>
+  <circle class="puff puff2" cx="22" cy="38" r="3"/>
+  <circle class="puff puff3" cx="22" cy="38" r="3"/>
+  <!-- Tracks and wheels. -->
+  <rect class="tread" x="26" y="44" width="74" height="17" rx="8.5"/>
+  <g fill="#8a8a8a">
+    <g class="wheel"><circle cx="36" cy="52.5" r="5.5"/><path d="M36 48v9M31.5 52.5h9" stroke="#2a2a2a" stroke-width="1.6"/></g>
+    <g class="wheel"><circle cx="51" cy="52.5" r="5.5"/><path d="M51 48v9M46.5 52.5h9" stroke="#2a2a2a" stroke-width="1.6"/></g>
+    <g class="wheel"><circle cx="66" cy="52.5" r="5.5"/><path d="M66 48v9M61.5 52.5h9" stroke="#2a2a2a" stroke-width="1.6"/></g>
+    <g class="wheel"><circle cx="81" cy="52.5" r="5.5"/><path d="M81 48v9M76.5 52.5h9" stroke="#2a2a2a" stroke-width="1.6"/></g>
+    <g class="wheel"><circle cx="93" cy="51" r="4"/><path d="M93 48v6M90 51h6" stroke="#2a2a2a" stroke-width="1.4"/></g>
+  </g>
+  <!-- Hull, turret and gun (pointing forward), with the logo's red stripe. -->
+  <g class="hull">
+    <path d="M22 44 L28 33 H96 L106 44 Z" fill="#bdbdbd"/>
+    <path d="M28 33 H96 L99 37 H25 Z" fill="#d9d9d9"/>
+    <path d="M24 40 H103" stroke="#f5222d" stroke-width="2.2"/>
+    <path d="M44 33 L48 22 H74 L80 33 Z" fill="#a6a6a6"/>
+    <path d="M48 22 H74 L76 26 H46 Z" fill="#c9c9c9"/>
+    <rect x="78" y="25" width="44" height="3.6" rx="1.2" fill="#9a9a9a"/>
+    <rect x="118" y="23.6" width="7" height="6.4" rx="1.2" fill="#7a7a7a"/>
+    <rect x="55" y="18.5" width="9" height="4" rx="1" fill="#8a8a8a"/>
+  </g>
+</svg>

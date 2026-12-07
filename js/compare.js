@@ -96,7 +96,7 @@
   function draw() {
     const { a, b } = players;
     if (!a || !b) return;
-    document.title = `${a.nickname} vs ${b.nickname} · Compare · Spotted`;
+    document.title = `${a.nickname} vs ${b.nickname} − Compare | Spotted`;
     let winsA = 0;
     let winsB = 0;
 

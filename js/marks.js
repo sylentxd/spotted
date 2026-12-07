@@ -39,7 +39,7 @@
       S.remember(player);
       tanks = (garage.tanks ?? []).filter((tank) => tank.tier >= MIN_TIER);
       status.textContent = "";
-      document.title = `${player.nickname} · Marks · Spotted`;
+      document.title = `${player.nickname} − Marks | Spotted`;
       draw();
     } catch (error) {
       if (load === loads) { status.textContent = error.message; body.replaceChildren(); }

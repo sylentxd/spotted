@@ -750,7 +750,7 @@
       S.remember(player);
       input.value = player.nickname;
       skipped = new Set();
-      document.title = `Spin · ${player.nickname} · Spotted`;
+      document.title = `${player.nickname} − Spin | Spotted`;
       status.textContent = `${player.nickname}'s garage: ${number(garage.length)} tanks played.`;
       // The platoon from last time (minus the player, if they were in it).
       const wanted = settings.platoon.filter((mate) => mate.toLowerCase() !== player.nickname.toLowerCase());

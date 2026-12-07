@@ -320,7 +320,7 @@
       return;   // a later try may work; what's on screen stays
     }
     if (stale()) return;
-    document.title = `${player.nickname} · Spotted`;
+    document.title = `${player.nickname} − Stats | Spotted`;
     remember(player);
     const header = makeHeader(player);
     const stats = makeStats(player);
@@ -371,7 +371,7 @@
       return;   // a later try may work; what's on screen stays
     }
     if (stale()) return;
-    document.title = `[${clan.tag}] ${clan.name} · Spotted`;
+    document.title = `[${clan.tag}] ${clan.name} − Clan | Spotted`;
     updated.textContent = `Updated ${new Date(clan.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
     const header = makeClanHeader(clan);
     const stats = makeClanStats(clan);
@@ -561,7 +561,7 @@
 
   function showHome() {
     loadCount++;   // a player's page still loading mustn't draw over the home page
-    document.title = "Spotted · World of Tanks stats";
+    document.title = "Stats | Spotted";
     const hero = make("section", "hero");
     const title = make("h1", "hero-heading", "Stats");
     const tagline = make("p", "hero-tagline");
