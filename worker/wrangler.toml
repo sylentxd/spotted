@@ -9,3 +9,24 @@ compatibility_date = "2026-12-01"
 # dopamine.sylent.eu: our clan's site (Dopamine [D4ME]) reads /clan.
 # http://spotted.sylent.eu: while GitHub Pages has no HTTPS certificate yet (and before "Enforce HTTPS").
 ALLOWED_ORIGINS = "https://spotted.sylent.eu,http://spotted.sylent.eu,https://dopamine.sylent.eu,http://dopamine.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"
+# The clans the clan log follows (Dopamine's /clanlog: feed, trends, scoreboard), comma separated.
+TRACKED_CLANS = "D4ME"
+
+# Where the clan log is kept (made once with: npx.cmd wrangler kv namespace create LOG).
+[[kv_namespaces]]
+binding = "LOG"
+id = "bb6fc20809bb4bd490c24bc3e9c2a83d"
+
+# The clan log's scheduled job: every 10 minutes.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# The scoreboard: every player's Spotted score, counted by the Worker itself (see "The scoreboard" in wot.js).
+# Durable Objects with SQLite storage are part of Cloudflare's free plan.
+[[durable_objects.bindings]]
+name = "SCOREBOARD"
+class_name = "Scoreboard"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Scoreboard"]

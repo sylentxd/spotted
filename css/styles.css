@@ -924,3 +924,166 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 @media (prefers-reduced-motion: reduce) {
   .site-updating, .site-updating--running .site-updating-dot { animation: none; }
 }
+
+
+/* The Spotted score: the rank pill (insignia, rank, points), as Cheevio's Hunt Score pill. */
+.score-slot { display: inline-flex; }
+.score-slot:empty { display: none; }
+.score-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.65rem 0.15rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--rank-colour, var(--line-hover)) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rank-colour, transparent) 12%, transparent);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: help;
+  transition: border-color 0.2s, background 0.2s;
+}
+a.score-badge { cursor: pointer; }
+a.score-badge:hover, a.score-badge:focus-visible { border-color: var(--rank-colour); background: color-mix(in srgb, var(--rank-colour) 20%, transparent); outline: none; }
+.score-rank { color: var(--rank-colour); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.72rem; }
+.score-icon { display: inline-flex; color: var(--rank-colour); }
+.score-icon svg { width: 1.05em; height: 1.05em; }
+.score-value { color: var(--text); font-weight: 600; }
+
+/* The scoreboard (?board), as on Cheevio: a trophy for the top 3, their rows in the medal's colour. */
+.board-intro { margin: 1rem 0 1.5rem; }
+.board-title { margin: 0 0 0.5rem; font-size: 1.75rem; font-weight: 600; }
+.board-about { margin: 0; max-width: 46rem; color: var(--text-muted); font-size: 0.875rem; line-height: 1.5; }
+.board-about a { color: var(--text-soft); }
+.board-discord { color: var(--text-soft); font-weight: 500; }
+.board-how { max-width: 46rem; margin-top: 0.9rem; color: var(--text-soft); font-size: 0.85rem; }
+.board-how summary { color: var(--text-soft); cursor: pointer; }
+.board-how summary:hover { color: var(--text); }
+.board-rules { margin: 0.6rem 0 0; padding-left: 1.2rem; line-height: 1.6; }
+.board-ranks { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.75rem 0 0; }
+.board-ranks .score-badge { cursor: default; }
+.board-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.board-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto 7rem;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1rem 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.board-row:hover, .board-row:focus-visible { border-color: var(--line-hover); background: var(--panel-hover); outline: none; }
+.board-row--you { border-color: rgba(196, 0, 20, 0.6); }
+.board-pos { color: var(--text-muted); font-size: 0.95rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.board-row--1 { --medal: #f5c542; --medal-rgb: 245, 197, 66; }
+.board-row--2 { --medal: #c9d1d9; --medal-rgb: 201, 209, 217; }
+.board-row--3 { --medal: #d08a4c; --medal-rgb: 208, 138, 76; }
+.board-row--top {
+  border-color: rgba(var(--medal-rgb), 0.45);
+  background: linear-gradient(90deg, rgba(var(--medal-rgb), 0.18), rgba(var(--medal-rgb), 0.03) 65%), var(--panel);
+  box-shadow: inset 4px 0 0 var(--medal), 0 0 18px rgba(var(--medal-rgb), 0.1);
+}
+.board-row--top:hover, .board-row--top:focus-visible {
+  border-color: rgba(var(--medal-rgb), 0.8);
+  background: linear-gradient(90deg, rgba(var(--medal-rgb), 0.26), rgba(var(--medal-rgb), 0.06) 65%), var(--panel-hover);
+}
+.board-row--top .board-pos { display: block; color: var(--medal); filter: drop-shadow(0 0 6px rgba(var(--medal-rgb), 0.45)); }
+.board-row--top .board-pos svg { display: block; width: 100%; height: auto; }
+.board-row--top .board-name { font-weight: 600; }
+.board-row--1 { padding-top: 1rem; padding-bottom: 1rem; grid-template-columns: 2.75rem minmax(0, 1fr) auto 7rem; }
+.board-row--1 .board-name { color: var(--medal); font-size: 1.15rem; }
+.board-row--1 .board-score { font-size: 1.3rem; }
+.board-row--2 { padding-top: 0.8rem; padding-bottom: 0.8rem; grid-template-columns: 2.5rem minmax(0, 1fr) auto 7rem; }
+.board-row--2 .board-name { font-size: 1.05rem; }
+.board-row--2 .board-score { font-size: 1.2rem; }
+.board-row--3 { padding-top: 0.65rem; padding-bottom: 0.65rem; }
+.board-row--3 .board-score { font-size: 1.1rem; }
+.board-list > li:nth-child(3) { margin-bottom: 0.6rem; }   /* a little space after the top 3 */
+.board-who { display: grid; gap: 0.1rem; min-width: 0; }
+.board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
+.board-clan { color: var(--text-muted); font-size: 0.85em; font-weight: 600; }
+.board-you { margin-left: 0.5rem; color: #c40014; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.board-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: 0.72rem; }
+.board-score { color: var(--rank-colour); font-size: 1.05rem; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .board-row, .board-row--1, .board-row--2 { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
+  .board-rank { display: none; }
+}
+
+
+/* Flairs after a name (as on Cheevio and Dopamine): Developer, Leader (our clan's commander), On fire
+   (our clan's most battles this week). A soft glow in the flair's colour and a glint now and then. */
+.flair {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.65rem;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: default;
+  box-shadow: 0 0 0.6rem var(--glow-soft), inset 0 0 0.4rem var(--glow-soft);
+  text-shadow: 0 0 0.45rem var(--glow);
+  animation: flair-glow 2.8s ease-in-out infinite;
+}
+.flair::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 80%, transparent 100%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: flair-glint 4.5s ease-in-out infinite;
+}
+.flair--developer {
+  --glow: rgba(255, 92, 134, 0.75);
+  --glow-soft: rgba(255, 60, 110, 0.35);
+  --glow-strong: rgba(255, 60, 110, 0.6);
+  border: 1px solid rgba(170, 0, 48, 0.6);
+  background: linear-gradient(135deg, rgba(170, 0, 48, 0.35), rgba(170, 0, 48, 0.12));
+  color: #ff5c86;
+}
+.flair--developer::before { content: "</>"; letter-spacing: 0; opacity: 0.85; }
+.flair--developer::after { animation-delay: 1.2s; }
+.flair--leader {
+  --glow: rgba(255, 216, 102, 0.75);
+  --glow-soft: rgba(245, 197, 66, 0.3);
+  --glow-strong: rgba(245, 197, 66, 0.55);
+  border: 1px solid rgba(245, 197, 66, 0.55);
+  background: linear-gradient(135deg, rgba(245, 197, 66, 0.28), rgba(245, 197, 66, 0.08));
+  color: #ffd866;
+}
+.flair--leader::before { content: "👑"; letter-spacing: 0; text-shadow: none; }
+.flair--fire {
+  --glow: rgba(255, 140, 50, 0.8);
+  --glow-soft: rgba(255, 110, 30, 0.32);
+  --glow-strong: rgba(255, 110, 30, 0.6);
+  border: 1px solid rgba(255, 110, 30, 0.55);
+  background: linear-gradient(135deg, rgba(255, 90, 20, 0.3), rgba(255, 160, 40, 0.08));
+  color: #ff9a4a;
+}
+.flair--fire::before { content: "🔥"; letter-spacing: 0; text-shadow: none; }
+.flair--fire::after { animation-delay: 2.4s; }
+@keyframes flair-glint { 0% { left: -60%; } 25%, 100% { left: 130%; } }
+@keyframes flair-glow { 50% { box-shadow: 0 0 1.1rem var(--glow-strong), inset 0 0 0.6rem var(--glow-soft); } }
+@media (prefers-reduced-motion: reduce) {
+  .flair, .flair::after { animation: none; }
+  .flair::after { display: none; }
+}
+.board-name .flair { font-size: 0.6rem; padding: 0.1rem 0.45rem; vertical-align: 0.1em; }

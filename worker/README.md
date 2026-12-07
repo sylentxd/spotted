@@ -21,6 +21,34 @@ server), works out WN8, and hands the page the answers.
 
 `ALLOWED_ORIGINS` in `wrangler.toml` lists the sites that may read the answers.
 
+### The scoreboard
+
+Spotted's scoreboard (Stats → "See the scoreboard", `?board`) lives in a Durable Object (`SCOREBOARD`,
+SQLite storage, on Cloudflare's free plan): `wrangler.toml` sets it up, the next deploy creates it.
+Players get on it by being looked up (their garage scores them); the clan log adds its clans' members.
+
+To take someone off (they asked to be), set your own IP address as a secret once:
+
+```
+npx.cmd wrangler secret put EXEMPT_IPS
+```
+
+then open `https://spotted.<you>.workers.dev/scoreboard/hide?account=<account id>` in your browser
+(`&undo=1` puts them back).
+
+### The clan log (Dopamine's feed, trends and scoreboard)
+
+A scheduled job (every 10 minutes) follows the clans in `TRACKED_CLANS` and keeps what it learns in a
+KV namespace. Once:
+
+```
+npx.cmd wrangler kv namespace create LOG
+```
+
+Put the `id` it prints in `wrangler.toml` (`[[kv_namespaces]]`, binding `LOG`), then deploy. The first
+scores are in within minutes; everyone is counted in about two hours (8 members a run); the feed starts
+with the second run, the weekly numbers after a day and the trends from the second day.
+
 ## Good to know
 
 - Answers are kept for a while: a player's numbers 5 minutes, the garage 10, nickname searches an hour, tank names and pictures

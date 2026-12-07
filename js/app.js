@@ -4,7 +4,8 @@
    no ?player=Name in the address it's a big search box for your own nickname (EU server) and the
    players looked up before in this browser; on a player's page a small one in the top bar finds the
    next. A player's
-   page is asked again every few minutes while it's in view, so it stays live. */
+   page is asked again every few minutes while it's in view, so it stays live. ?board is the
+   scoreboard: everyone looked up on Spotted, by Spotted score (counted by the helper), as on Cheevio. */
 
 (() => {
   "use strict";
@@ -15,6 +16,8 @@
   const fromAddress = (key) => new URLSearchParams(location.search).get(key)?.trim() || "";
   let playerName = "";   // "" when not on a player's page
   let clanTag = "";      // "" when not on a clan page
+  let onBoard = false;   // the scoreboard (?board)
+  let shownScore = null; // the player's score (from their garage answer), for the rank pill in the header
   const CLAN_TAG = /^[\w-]{2,5}$/;
   const NICKNAME = /^[\w-]{3,24}$/;
   const REFRESH_MS = 5 * 60000;
@@ -129,6 +132,12 @@
     const title = make("div", "player-title");
     title.append(make("h1", "player-name", player.nickname));
     if (player.clan?.tag) title.appendChild(makeClanTag(player.clan));
+    // Flairs: the developer, our clan's leader (a crown), and our clan's most active this week (on fire).
+    const developer = S.developerFlair(player.accountId);
+    if (developer) title.appendChild(developer);
+    if (isOurClan(player.clan?.tag) && /commander/i.test(player.clan.role ?? "")) title.appendChild(S.makeFlair("leader", "Leader", `[${player.clan.tag}]'s commander`));
+    const hot = isOurClan(player.clan?.tag) ? onFire.get(player.accountId) : null;
+    if (hot) title.appendChild(S.makeFlair("fire", "On fire", `#${hot.place} in [${player.clan.tag}] for battles this week: ${number(hot.battles)}`));
     title.appendChild(make("span", "pill", "EU"));
     if (player.rating) {
       const rating = make("span", "pill pill--rating", `${number(player.rating)} PR`);
@@ -143,6 +152,13 @@
     if (bits.length) meta.append(" · ");
     meta.appendChild(S.makeFreshness(player, () => load(), 300));
     title.appendChild(S.makeCopyLink(player, "pill pill--button"));
+    const scoreSlot = make("span", "score-slot");
+    if (shownScore != null) {
+      const pill = S.makeRankPill(shownScore, { href: "?board" });
+      pill.dataset.nav = "";
+      scoreSlot.appendChild(pill);
+    }
+    title.appendChild(scoreSlot);
     header.append(title, meta);
     return header;
   }
@@ -305,6 +321,7 @@
     const mine = ++loadCount;
     const stale = () => mine !== loadCount;
     if (clanTag) return loadClan(stale);
+    if (onBoard) return showBoard(stale);
     if (!playerName) return;   // the home page: nothing to keep live
     if (!API) {
       app.replaceChildren(make("p", "message", "The helper isn't set up yet (js/config.js)."));
@@ -316,7 +333,7 @@
       if (keptPlayer) {
         showPlayer(keptPlayer);
         const keptGarage = S.peek("/garage", { account: keptPlayer.accountId });
-        if (keptGarage) garage.render(keptGarage.tanks ?? []);
+        if (keptGarage) { garage.render(keptGarage.tanks ?? []); showScore(keptGarage.score); }
       }
     }
     let player;
@@ -329,13 +346,45 @@
     }
     if (stale()) return;
     showPlayer(player);
+    // One of ours: who's on fire this week (then the header again, with the flair).
+    if (isOurClan(player.clan?.tag)) askFire().then((found) => { if (found && !stale() && onFire.has(player.accountId)) showPlayer(player); });
     try {
-      const { tanks } = await ask("/garage", { account: player.accountId });
+      const { tanks, score } = await ask("/garage", { account: player.accountId });
       if (stale()) return;
       garage.render(tanks ?? []);
+      showScore(score);
     } catch (error) {
       console.warn("wot: no garage", error);   // the garage on screen (if any) stays
     }
+  }
+
+  // Our clan's most active this week (the clan log's week), for the "On fire" flair: asked for once a while.
+  const FIRE_PLACES = 3;
+  let onFire = new Map();   // accountId → { place, battles }
+  let fireAskedAt = 0;
+  async function askFire() {
+    if (!CLAN || Date.now() - fireAskedAt < 10 * 60000) return false;
+    fireAskedAt = Date.now();
+    try {
+      const log = await ask("/clanlog", { tag: CLAN });
+      const top = (log.members ?? []).filter((member) => member.week?.battles > 0)
+        .sort((a, b) => b.week.battles - a.week.battles).slice(0, FIRE_PLACES);
+      onFire = new Map(top.map((member, index) => [member.accountId, { place: index + 1, battles: member.week.battles }]));
+      return onFire.size > 0;
+    } catch {
+      return false;   // no clan log (yet): no flair
+    }
+  }
+
+  /** The rank pill in the player's header, once the garage (which carries the score) is in. */
+  function showScore(score) {
+    if (!Number.isFinite(score?.score)) return;
+    shownScore = score.score;
+    const slot = parts?.header.querySelector(".score-slot");
+    if (!slot) return;
+    const pill = S.makeRankPill(shownScore, { href: "?board" });
+    pill.dataset.nav = "";
+    slot.replaceChildren(pill);
   }
 
   /** The player's header and numbers: drawn the first time, swapped in after. */
@@ -353,6 +402,105 @@
       parts.stats.replaceWith(stats);
       parts = { header, stats };
     }
+  }
+
+  // --- The scoreboard (?board), as on Cheevio ---------------------------------------------------------------
+
+  const BOARD_SIZE = 100;
+  const PODIUM = 3;   // the first places get a trophy and a row in their medal's colour
+  const OPT_OUT_URL = "https://steamcommunity.com/id/slntxd";   // where to ask to be taken off
+
+  async function showBoard(stale) {
+    document.title = "Scoreboard | Spotted";
+    let players;
+    try {
+      players = (await ask("/scoreboard", { limit: BOARD_SIZE })).players ?? [];
+    } catch (error) {
+      if (stale()) return;
+      if (!app.querySelector(".board-list")) app.replaceChildren(make("p", "message", error.message));
+      return;
+    }
+    if (stale() || !onBoard) return;   // moved on meanwhile
+
+    const intro = make("header", "board-intro");
+    intro.append(make("h1", "board-title", "Scoreboard"));
+    const about = make("p", "board-about");
+    about.append("Every player looked up on Spotted, ranked by Spotted score: everything done in random battles, "
+      + "times a multiplier from WN8. Want to be taken off? ");
+    const optOut = make("a", "", "Message me on Steam ↗");
+    optOut.href = OPT_OUT_URL;
+    optOut.target = "_blank";
+    optOut.rel = "noopener noreferrer";
+    about.append(optOut, " or on Discord: ", make("strong", "board-discord", "@sylentxd"), ".");
+    const how = make("details", "board-how");
+    how.appendChild(make("summary", "", "How the score is counted"));
+    const rules = make("ul", "board-rules");
+    for (const line of S.SCORE_RULES) rules.appendChild(make("li", "", line));
+    const ranks = make("p", "board-ranks");
+    for (const rank of S.RANKS) ranks.appendChild(S.makeRankPill(rank.min, { withScore: false }))
+      .appendChild(make("span", "score-value", `${number(rank.min)}+`));
+    how.append(rules, ranks);
+    intro.append(about, how);
+
+    if (!players.length) {
+      app.replaceChildren(intro, make("p", "message", "Nobody is on the scoreboard yet. Look up a player and let their garage load."));
+      return;
+    }
+    const you = new Set([memory.get(MINE_KEY)?.accountId, ...memory.get(RECENT_KEY, []).slice(0, 1).map((item) => item?.accountId)].filter(Boolean));
+    const list = make("ol", "board-list");
+    players.forEach((entry, index) => list.appendChild(makeBoardRow(entry, index + 1, you.has(entry.accountId))));
+    app.replaceChildren(intro, list);
+  }
+
+  /** A trophy in the medal's colour (CSS sets it), with the place on the cup (as on Cheevio). */
+  function trophySvg(position) {
+    return `<svg viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M19 12h-6.5c0 9 3.5 14 9.5 15.5M45 12h6.5c0 9-3.5 14-9.5 15.5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M17 6h30v13c0 11-6.5 19-15 19s-15-8-15-19z" fill="currentColor"/>
+      <path d="M21 10h4v9c0 6 2 10 5 13-6-1-9-7-9-13z" fill="#fff" opacity="0.3"/>
+      <text x="32" y="25" text-anchor="middle" font-size="14" font-weight="800" fill="#000" opacity="0.28" font-family="system-ui, sans-serif">${position}</text>
+      <path d="M29 38h6v8c0 2 2 4 4 4H25c2 0 4-2 4-4z" fill="currentColor"/>
+      <rect x="23" y="50" width="18" height="4" rx="1" fill="currentColor"/>
+      <rect x="18" y="54" width="28" height="12" rx="2" fill="#3b2a20"/>
+      <rect x="23" y="57.5" width="18" height="5" rx="1" fill="currentColor" opacity="0.85"/>
+    </svg>`;
+  }
+
+  /** One row: position (a trophy for the top 3), name and clan, the numbers, the rank pill, the score. Opens the player. */
+  function makeBoardRow(entry, position, isYou) {
+    const row = make("li");
+    const top = position <= PODIUM;
+    const link = make("a", `board-row${top ? ` board-row--top board-row--${position}` : ""}${isYou ? " board-row--you" : ""}`);
+    link.href = `?player=${encodeURIComponent(entry.nickname)}`;
+    link.dataset.nav = "";
+    const pos = make("span", "board-pos", top ? "" : String(position));
+    if (top) {
+      pos.innerHTML = trophySvg(position);   // our own SVG, the number is an integer
+      pos.setAttribute("aria-label", `Place ${position}`);
+    }
+    const who = make("span", "board-who");
+    const name = make("span", "board-name", entry.nickname);
+    if (entry.clanTag) {
+      const tag = make("span", "board-clan", `[${entry.clanTag}]`);
+      if (/^#[0-9a-f]{6}$/i.test(entry.clanColor ?? "")) tag.style.color = entry.clanColor;
+      name.append(" ", tag);
+    }
+    const developer = S.developerFlair(entry.accountId);
+    if (developer) name.append(" ", developer);
+    if (isYou) name.appendChild(make("span", "board-you", "You"));
+    const meta = [];
+    if (entry.wn8 != null) meta.push(`WN8 ${number(entry.wn8)} (×${Number(entry.multiplier ?? 1).toFixed(2)})`);
+    if (entry.battles) meta.push(`${number(entry.battles)} battles`);
+    if (entry.marks) meta.push(`${number(entry.marks)} marks`);
+    if (entry.counted) meta.push(`counted ${ago(entry.counted)}`);
+    who.append(name, make("span", "board-meta", meta.join(" · ")));
+    const pill = S.makeRankPill(entry.score, { withScore: false });
+    pill.classList.add("board-rank");
+    const points = make("span", "board-score", number(entry.score));
+    points.style.setProperty("--rank-colour", S.rankOf(entry.score).colour);
+    link.append(pos, who, pill, points);
+    row.appendChild(link);
+    return row;
   }
 
   // --- A clan's page ------------------------------------------------------------------------------------------
@@ -548,20 +696,22 @@
     clanTag = CLAN_TAG.test(fromAddress("clan")) ? fromAddress("clan") : "";
     // Our clan has its own site now: old ?clan=D4ME links go there.
     if (clanTag && isOurClan(clanTag)) { location.replace(CLAN_SITE); return; }
-    playerName = clanTag ? "" : fromAddress("player");
+    onBoard = !clanTag && new URLSearchParams(location.search).has("board");
+    playerName = clanTag || onBoard ? "" : fromAddress("player");
     parts = null;
     garage = null;
+    shownScore = null;
     updated.textContent = "";
     // Invisible (not removed) on the home page, so the top bar is the same height on every page.
-    topFinder?.classList.toggle("finder--off", !playerName && !clanTag);
+    topFinder?.classList.toggle("finder--off", !playerName && !clanTag && !onBoard);
     // The menu's "Stats" and "Clan [TAG]" links: lit on their own page.
     const onClan = Boolean(clanTag) && clanTag.toLowerCase() === CLAN.toLowerCase();
     for (const [link, here] of [[statsLink, !onClan], [clanLink, onClan]]) {
       if (here) link?.setAttribute("aria-current", "page");
       else link?.removeAttribute("aria-current");
     }
-    if (!playerName && !clanTag) return showHome();
-    app.replaceChildren(make("p", "loading", "Loading…"));
+    if (!playerName && !clanTag && !onBoard) return showHome();
+    app.replaceChildren(make("p", "loading", onBoard ? "Loading the scoreboard…" : "Loading…"));
     load();
   }
 
@@ -680,15 +830,10 @@
     const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
     hero.appendChild(makeRecent());
 
-    if (CLAN) {
-      const clan = make("a", "hero-clan", "See our clan →");
-      if (CLAN_SITE) clan.href = CLAN_SITE;
-      else {
-        clan.href = `?clan=${encodeURIComponent(CLAN)}`;
-        clan.dataset.nav = "";
-      }
-      hero.appendChild(clan);
-    }
+    const board = make("a", "hero-clan", "See the scoreboard →");
+    board.href = "?board";
+    board.dataset.nav = "";
+    hero.appendChild(board);
     hero.appendChild(make("p", "hero-note", "EU server only for now. Stats come from Wargaming's public API and refresh every few minutes."));
     if (!API) hero.appendChild(make("p", "hero-note hero-note--warn", "The helper isn't set up yet (js/config.js)."));
     app.replaceChildren(hero);

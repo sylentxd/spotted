@@ -193,6 +193,68 @@
 
   // --- Colours and names --------------------------------------------------------------------------------
 
+  // --- The Spotted score's ranks (the helper counts the score: worker/wot.js, SCORE and RANKS) -----------
+  // Each with a colour and an insignia: chevrons, bars, stars, then a star in a wreath.
+
+  const insignia = (body) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">${body}</svg>`;
+  const chevron = (y) => `<path d="M2.5 ${y + 3.6}L8 ${y}l5.5 ${3.6}v2.3L8 ${y + 2.3}l-5.5 ${3.6}z"/>`;
+  const bar = (y) => `<rect x="2.5" y="${y}" width="11" height="3" rx="0.7"/>`;
+  const star = (cx, cy, r) => {
+    const points = [];
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const radius = i % 2 ? r * 0.45 : r;
+      points.push(`${(cx + Math.cos(angle) * radius).toFixed(2)},${(cy + Math.sin(angle) * radius).toFixed(2)}`);
+    }
+    return `<polygon points="${points.join(" ")}"/>`;
+  };
+  const RANKS = [
+    { min: 0, name: "Recruit", colour: "#8a8a8a", icon: insignia('<circle cx="8" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/>') },
+    { min: 10000, name: "Private", colour: "#c49a6c", icon: insignia(chevron(5)) },
+    { min: 25000, name: "Corporal", colour: "#4cd964", icon: insignia(chevron(2.8) + chevron(7.4)) },
+    { min: 50000, name: "Sergeant", colour: "#818cf8", icon: insignia(chevron(0.8) + chevron(5.2) + chevron(9.6)) },
+    { min: 85000, name: "Lieutenant", colour: "#60a5fa", icon: insignia(bar(6.5)) },
+    { min: 130000, name: "Captain", colour: "#c084fc", icon: insignia(bar(3.5) + bar(9.5)) },
+    { min: 200000, name: "Major", colour: "#fb923c", icon: insignia(star(8, 8.4, 6.6)) },
+    { min: 300000, name: "Colonel", colour: "#ef4444", icon: insignia(star(4.4, 8.4, 4) + star(11.6, 8.4, 4)) },
+    { min: 500000, name: "General", colour: "#f5c542", icon: insignia(star(8, 4.6, 3.6) + star(3.8, 11, 3.6) + star(12.2, 11, 3.6)) },
+    { min: 1000000, name: "Field Marshal", colour: "#ff5c86", icon: insignia(star(8, 7, 4.2)
+      + '<path d="M3 5.5c-1.6 3.6-.4 7.4 3.4 8.9M13 5.5c1.6 3.6.4 7.4-3.4 8.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>') },
+  ];
+  const rankOf = (score) => RANKS.filter((rank) => score >= rank.min).at(-1) ?? RANKS[0];
+  const SCORE_RULES = [
+    "Every battle 1 point, every win 2, every 500 damage 1, every kill 2, every tank spotted 1.",
+    "Marks of excellence: 250, 750 or 2,000 points for one, two or three marks, times the tank's tier / 10.",
+    "Mastery badges: Ace Tanker 500, 1st class 200, 2nd class 100, 3rd class 50.",
+    "All of it times a WN8 multiplier: ×1 at WN8 900, 0.1 more for every 200 above (0.1 less below), from ×0.5 to ×2.5.",
+  ];
+
+  /** The rank pill: insignia, rank and (with `withScore`) the points, ringed in the rank's colour; it opens the scoreboard. */
+  function makeRankPill(score, { withScore = true, href = "" } = {}) {
+    const rank = rankOf(score);
+    const pill = make(href ? "a" : "span", "score-badge");
+    if (href) pill.href = href;
+    pill.style.setProperty("--rank-colour", rank.colour);
+    const icon = make("span", "score-icon");
+    icon.innerHTML = rank.icon;   // our own SVG
+    pill.append(icon, make("span", "score-rank", rank.name));
+    if (withScore) pill.appendChild(make("span", "score-value", number(score)));
+    const next = RANKS.find((item) => item.min > score);
+    pill.title = `Spotted score: ${number(score)} (${rank.name}). ${next ? `${number(next.min - score)} more to ${next.name}.` : "The top rank."}\n\n${SCORE_RULES.join("\n")}`;
+    return pill;
+  }
+
+  // --- Flairs after a name (as on Cheevio): Developer, the clan leader's crown, On fire -------------------
+
+  const DEVELOPERS = { 700794542: "Made Spotted and Dopamine" };   // account id → what they did (Sylentxd)
+  /** A flair pill: kind "developer", "leader" or "fire" (CSS gives each its colour and symbol). */
+  function makeFlair(kind, label, about) {
+    const flair = make("span", `flair flair--${kind}`, label);
+    if (about) flair.title = about;
+    return flair;
+  }
+  const developerFlair = (accountId) => (DEVELOPERS[accountId] ? makeFlair("developer", "Developer", DEVELOPERS[accountId]) : null);
+
   const WN8_TIERS = [[0, "#9a9a9a"], [300, "#d9534f"], [450, "#f0883e"], [650, "#e6c84a"], [900, "#7ccf5a"],
     [1200, "#3fb950"], [1600, "#4aa8ff"], [2000, "#b07cf5"], [2450, "#d65cff"]];
   const WIN_TIERS = [[0, "#d9534f"], [46, "#f0883e"], [48, "#e6c84a"], [50, "#7ccf5a"], [52, "#3fb950"], [55, "#4aa8ff"], [60, "#b07cf5"]];
@@ -344,6 +406,7 @@
     API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask, peek, same,
     makeFreshness, setFreshness, makeCopyLink,
     wn8Colour, winColour, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
+    RANKS, rankOf, SCORE_RULES, makeRankPill, makeFlair, developerFlair,
     recent, latest, remember, followPlayer, makeFinder, makeHead,
   };
 })();
