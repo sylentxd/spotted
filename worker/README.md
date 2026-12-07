@@ -23,7 +23,7 @@ server), works out WN8, and hands the page the answers.
 
 ## Good to know
 
-- Answers are kept for a while: a player's numbers 5 minutes, the garage 10, tank names and pictures
+- Answers are kept for a while: a player's numbers 5 minutes, the garage 10, nickname searches an hour, tank names and pictures
   and WN8's expected values a day. However many people open the page, Wargaming is asked about as often.
 - **WN8** isn't from Wargaming: it compares the player's damage, kills, spots, defence and wins with the
   "expected values" XVM publishes (https://static.modxvm.com/wn8-data-exp/json/wn8exp.json). If that file

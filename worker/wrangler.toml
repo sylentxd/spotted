@@ -6,5 +6,6 @@ compatibility_date = "2026-12-01"
 [vars]
 # The sites that may read the answers (comma separated, no slash at the end).
 # "null" and localhost are for testing the page opened from disk or a local server.
+# dopamine.sylent.eu: our clan's site (Dopamine [D4ME]) reads /clan.
 # http://spotted.sylent.eu: while GitHub Pages has no HTTPS certificate yet (and before "Enforce HTTPS").
-ALLOWED_ORIGINS = "https://spotted.sylent.eu,http://spotted.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"
+ALLOWED_ORIGINS = "https://spotted.sylent.eu,http://spotted.sylent.eu,https://dopamine.sylent.eu,http://dopamine.sylent.eu,https://sylentxd.github.io,http://localhost:8000,null"
