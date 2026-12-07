@@ -37,17 +37,10 @@
     const secure = String(src ?? "").replace(/^http:\/\//, "https://");
     return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
   };
-  async function ask(path, params) {
-    let response;
-    try {
-      response = await fetch(`${API}${path}?${new URLSearchParams(params)}`);
-    } catch {
-      throw new Error("Couldn't reach the helper. Check your connection and try again.");
-    }
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.error || "Wargaming didn't answer. Try again in a minute.");
-    return data;
-  }
+  // Asking the helper (js/shared.js): answers kept in this browser stand in when Wargaming doesn't answer.
+  const S = window.Spotted;
+  const ask = S.ask;
+
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // --- Names and colours --------------------------------------------------------------------------------
@@ -131,20 +124,26 @@
     try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* fine */ }
   }
 
-  async function load(name) {
+  async function load(name, fresh = false) {
     if (!API) { status.textContent = "The helper isn't set up yet (js/config.js)."; return; }
     go.disabled = true;
-    status.textContent = `Unwrapping ${name}'s career…`;
+    // Kept from last time: unwrapped at once (fetched again quietly, for next time).
+    const keptPlayer = fresh ? null : S.peek("/player", { name });
+    // (Only if it's from the last hour: a career wrapped from old numbers would be a let-down.)
+    const recentEnough = keptPlayer && Date.now() / 1000 - (Number(keptPlayer.at) || 0) < 3600;
+    const keptGarage = recentEnough ? S.peek("/garage", { account: keptPlayer.accountId }) : null;
+    if (!keptGarage) status.textContent = `Unwrapping ${name}'s career…`;
+    else ask("/player", { name }).then((p) => ask("/garage", { account: p.accountId })).catch(() => {});
     try {
-      const player = await ask("/player", { name });
-      const { tanks } = await ask("/garage", { account: player.accountId });
+      const player = keptGarage ? keptPlayer : await ask("/player", { name });
+      const { tanks } = keptGarage ?? await ask("/garage", { account: player.accountId });
       const played = (tanks ?? []).filter((tank) => tank.battles > 0);
       if (!player.stats?.battles || !played.length) throw new Error(`${player.nickname} hasn't played any random battles yet.`);
       current = player.nickname;
       document.title = `${player.nickname} − Wrapped | Spotted`;
       input.value = player.nickname;
       rememberPlayer(player);
-      status.textContent = "";
+      status.replaceChildren(S.makeFreshness(player, () => load(player.nickname, true), 300));
       show(slides(player, played));
     } catch (error) {
       status.textContent = error.message;

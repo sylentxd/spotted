@@ -56,29 +56,43 @@
   async function load() {
     const load = ++loads;
     if (!name) { status.textContent = "Type your nickname to see your milestones."; finder.input.focus(); return; }
-    status.textContent = `Loading ${name}…`;
+    // What was kept from last time at once, then the fresh answers.
+    const keptPlayer = S.peek("/player", { name });
+    if (keptPlayer) show(keptPlayer, load, true);
+    else status.textContent = `Loading ${name}…`;
     try {
       const player = await ask("/player", { name });
       if (load !== loads) return;
-      S.remember(player);
-      document.title = `${player.nickname} − Milestones | Spotted`;
-      status.textContent = "";
-      const medalBox = make("section", "miles-section");
-      const tankBox = make("section", "miles-section");
-      body.replaceChildren(make("h2", "player-name miles-who", player.nickname), counts(player), tankBox, medalBox);
-      if (!player.stats.battles) return;
-      tankBox.appendChild(make("p", "page-note", "Loading tanks…"));
-      medalBox.appendChild(make("p", "page-note", "Loading medals…"));
-      ask("/garage", { account: player.accountId })
-        .then((garage) => { if (load === loads) tankBox.replaceWith(tanks(garage.tanks ?? [])); })
-        .catch((error) => { if (load === loads) tankBox.replaceChildren(make("p", "page-note", error.message)); });
-      ask("/medals", { account: player.accountId })
-        .then((answer) => { if (load === loads) medalBox.replaceWith(medals(answer.medals ?? [])); })
-        .catch((error) => { if (load === loads) medalBox.replaceChildren(make("p", "page-note", `Medals: ${error.message}`)); });
+      show(player, load, false);
     } catch (error) {
-      if (load === loads) { status.textContent = error.message; body.replaceChildren(); }
+      if (load === loads && !keptPlayer) { status.textContent = error.message; body.replaceChildren(); }
     }
   }
+
+  /** The page for a player; the tanks and medals from what was kept (`kept`) or asked for. */
+  function show(player, load, kept) {
+    S.remember(player);
+    document.title = `${player.nickname} − Milestones | Spotted`;
+    status.textContent = "";
+    const medalBox = make("section", "miles-section");
+    const tankBox = make("section", "miles-section");
+    const who = make("div", "page-who");
+    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player), S.makeFreshness(player, load, 300));
+    body.replaceChildren(who, counts(player), tankBox, medalBox);
+    if (!player.stats.battles) return;
+    const fill = (box, path, params, draw, label) => {
+      const keptAnswer = S.peek(path, params);
+      if (keptAnswer) { box.replaceWith(draw(keptAnswer)); if (kept) return; }
+      else box.appendChild(make("p", "page-note", `Loading ${label}…`));
+      if (kept) return;
+      ask(path, params)
+        .then((answer) => { if (load === loads) (body.contains(box) ? box : body.querySelector(`[data-box="${label}"]`))?.replaceWith(draw(answer)); })
+        .catch((error) => { if (load === loads && body.contains(box)) box.replaceChildren(make("p", "page-note", `${label[0].toUpperCase()}${label.slice(1)}: ${error.message}`)); });
+    };
+    fill(tankBox, "/garage", { account: player.accountId }, (answer) => tagged(tanks(answer.tanks ?? []), "tanks"), "tanks");
+    fill(medalBox, "/medals", { account: player.accountId }, (answer) => tagged(medals(answer.medals ?? []), "medals"), "medals");
+  }
+  const tagged = (element, label) => { element.dataset.box = label; return element; };
 
   /** A card per count: passed, next, the bar between, what's left. */
   function counts(player) {

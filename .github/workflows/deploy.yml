@@ -1,0 +1,65 @@
+name: Deploy
+
+# Publishes the website to GitHub Pages (spotted.sylent.eu) on every push, like Cheevio's workflow.
+# js/updating.js watches this workflow to show "New version of Spotted on its way", so keep its file
+# name in step with WORKFLOW there.
+#
+# GitHub Pages must be set to deploy from GitHub Actions:
+# Settings → Pages → Build and deployment → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch: # lets you press "Run workflow" by hand
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  # 1. Package the website.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      # Publish only the website itself: the pages, styles, scripts and pictures, not the Worker or
+      # other repository files (the full-size screenshots in assets/background/ aren't in the repository).
+      - name: Collect the website files
+        run: |
+          mkdir _site
+          cp -r index.html CNAME css js assets stats spin marks compare wrapped milestones _site/
+          rm -rf _site/assets/background
+
+      # GitHub Pages lets browsers keep every file for 10 minutes. Stamping every page with this run's
+      # id, and its CSS and JS links with ?v=<id>, means a new page never runs old CSS or JS, and
+      # lets js/updating.js tell when a page came out of an old cache.
+      - name: Stamp the build
+        run: |
+          find _site -name "*.html" -print0 | xargs -0 sed -i -E \
+            -e 's/(name="spotted-build" content=")dev"/\1'"$GITHUB_RUN_ID"'"/' \
+            -e 's/((href|src)="(\.\.\/)?(css|js)\/[^"?]+\.(css|js))(\?v=[^"]*)?"/\1?v='"$GITHUB_RUN_ID"'"/g'
+          grep -c "v=$GITHUB_RUN_ID" _site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  # 2. Publish it. A separate job, as GitHub recommends: it starts only once the upload above is
+  #    finished and visible.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

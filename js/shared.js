@@ -43,17 +43,152 @@
     return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
   };
 
+  // --- Asking the helper, and keeping its answers ---------------------------------------------------
+  // Every answer is kept in this browser (CACHE_PREFIX + what was asked). A page shows the kept one at
+  // once (peek) and then the fresh one; when the helper or Wargaming doesn't answer, ask() hands back
+  // the kept one instead, marked stale (savedAt says when it was kept).
+
+  const CACHE_PREFIX = "spotted.cache:";
+  const CACHE_INDEX = "spotted.cache";   // [[key, saved at], …], newest first
+  const CACHE_MAX = 40;
+  const cacheKey = (path, params) => `${CACHE_PREFIX}${path}?${new URLSearchParams(Object.entries(params)
+    .map(([key, value]) => [key, String(value).toLowerCase()]).sort()).toString()}`;
+  const kept = new WeakMap();   // answer → { savedAt, stale }
+
+  function keep(key, data) {
+    const index = memory.get(CACHE_INDEX, []).filter(([item]) => item !== key);
+    index.unshift([key, Date.now()]);
+    for (const [old] of index.splice(CACHE_MAX)) localStorage.removeItem(old);
+    try {
+      localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+    } catch {
+      // Full: forget the older half and try once more.
+      for (const [old] of index.splice(Math.ceil(index.length / 2))) localStorage.removeItem(old);
+      try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data })); } catch { /* fine */ }
+    }
+    memory.set(CACHE_INDEX, index);
+  }
+
+  /** The answer kept from last time, or null. */
+  function peek(path, params = {}) {
+    const entry = memory.get(cacheKey(path, params), null);
+    if (!entry?.data) return null;
+    kept.set(entry.data, { savedAt: entry.savedAt, stale: false });
+    return entry.data;
+  }
+
   async function ask(path, params = {}) {
     if (!API) throw new Error("The helper isn't set up yet (js/config.js).");
+    const key = cacheKey(path, params);
+    const fallback = (message) => {
+      const old = path === "/search" ? null : peek(path, params);
+      if (!old) throw new Error(message);
+      kept.set(old, { savedAt: kept.get(old).savedAt, stale: true });
+      return old;
+    };
     let response;
     try {
       response = await fetch(`${API}${path}?${new URLSearchParams(params)}`);
     } catch {
-      throw new Error("Couldn't reach the helper. Check your connection and try again.");
+      return fallback("Couldn't reach the helper. Check your connection and try again.");
     }
     const data = await response.json().catch(() => null);
+    if (response.status >= 500 || (response.ok && !data)) return fallback(data?.error || "Wargaming didn't answer. Try again in a minute.");
     if (!response.ok) throw new Error(data?.error || "Wargaming didn't answer. Try again in a minute.");
+    if (path !== "/search") keep(key, data);
     return data;
+  }
+
+  /** The same answer, apart from when it was made? (Then there's no need to draw it again.) */
+  const same = (a, b) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
+
+  // --- "Updated 3 minutes ago · ↻ Refresh" (as on Cheevio) -----------------------------------------------
+  // How fresh an answer is, with a button to load it again. The helper keeps its answers a few minutes
+  // (5 for a player, 10 for a garage: `cooldown`), so Refresh counts down until asking again can bring
+  // anything new ("↻ Refresh in 4:32"). Green with a tick for the first minute; red, with "Try again",
+  // when it's kept numbers because Wargaming isn't answering.
+
+  const CLOCK_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.25 1.5"/></svg>';
+  const CLOCK_DONE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 7.2A6.25 6.25 0 1 0 8.8 14.2"/>'
+    + '<path d="M8 4.5V8l1.75 1.15"/><path d="M10.4 12.6l1.6 1.6 3.2-3.4"/></svg>';
+  const JUST_NOW_SECONDS = 60;
+  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+  /** The line for an answer; `reload` (a function returning a promise) makes the Refresh button. */
+  function makeFreshness(data, reload = null, cooldown = 300) {
+    const box = make("span", "refresh");
+    const when = make("span", "refresh-when");
+    when.append(make("span", "refresh-icon"), make("span", "refresh-text"));
+    box.appendChild(when);
+    if (reload) {
+      const button = make("button", "refresh-button");
+      button.type = "button";
+      button.addEventListener("click", () => {
+        if (button.disabled) return;
+        box.dataset.loading = "1";
+        tickFreshness(box);
+        Promise.resolve(reload()).catch(() => {}).finally(() => {
+          delete box.dataset.loading;
+          tickFreshness(box);
+        });
+      });
+      box.appendChild(button);
+    }
+    box.dataset.cooldown = String(cooldown);
+    setFreshness(box, data);
+    return box;
+  }
+  function setFreshness(box, data) {
+    if (!box) return;
+    const info = kept.get(data);
+    const at = Number(data?.at) || (info ? info.savedAt / 1000 : 0);
+    box.dataset.at = String(at);
+    box.dataset.stale = info?.stale ? "1" : "";
+    delete box.dataset.loading;
+    box.querySelector(".refresh-when").title = at ? new Date(at * 1000).toLocaleString() : "";
+    tickFreshness(box);
+  }
+  function tickFreshness(box) {
+    const at = Number(box.dataset.at);
+    const now = Date.now() / 1000;
+    const loading = Boolean(box.dataset.loading);
+    const stale = Boolean(box.dataset.stale);
+    const justNow = !loading && !stale && at && now - at < JUST_NOW_SECONDS;
+    const text = loading ? "Updating…"
+      : !at ? ""
+        : stale ? `Wargaming isn't answering: these are the numbers from ${ago(at)}.`
+          : justNow ? "Updated just now" : `Updated ${ago(at)}`;
+    const textBox = box.querySelector(".refresh-text");
+    if (textBox.textContent !== text) textBox.textContent = text;
+    const icon = justNow ? "done" : "clock";
+    const iconBox = box.querySelector(".refresh-icon");
+    if (iconBox.dataset.icon !== icon) { iconBox.dataset.icon = icon; iconBox.innerHTML = justNow ? CLOCK_DONE_ICON : CLOCK_ICON; }
+    box.classList.toggle("refresh--now", Boolean(justNow));
+    box.classList.toggle("refresh--stale", stale && !loading);
+    const button = box.querySelector(".refresh-button");
+    if (!button) return;
+    const wait = stale ? 0 : Math.max(0, Math.ceil(at + Number(box.dataset.cooldown) - now));
+    button.disabled = loading || wait > 0;
+    const label = stale ? "↻ Try again" : wait > 0 ? `↻ Refresh in ${clock(wait)}` : "↻ Refresh";
+    if (button.textContent !== label) button.textContent = label;
+    button.title = wait > 0 ? "Wargaming's numbers are kept a few minutes: nothing newer before then" : "Load the latest from Wargaming";
+  }
+  setInterval(() => document.querySelectorAll(".refresh").forEach(tickFreshness), 1000);
+
+  /** A button that copies a link to this page for `player` (?player=Name). */
+  function makeCopyLink(player, className = "page-button") {
+    const button = make("button", className, "Copy link");
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      const link = new URL(location.href);
+      link.search = new URLSearchParams({ player: player.nickname });
+      link.hash = "";
+      try { await navigator.clipboard.writeText(link.href); button.textContent = "Link copied"; } catch { button.textContent = "Couldn't copy"; }
+      setTimeout(() => { button.textContent = "Copy link"; }, 2000);
+    });
+    return button;
   }
 
   // --- Colours and names --------------------------------------------------------------------------------
@@ -200,7 +335,8 @@
   }
 
   window.Spotted = {
-    API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask,
+    API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask, peek, same,
+    makeFreshness, setFreshness, makeCopyLink,
     wn8Colour, winColour, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
     recent, latest, remember, followPlayer, makeFinder, makeHead,
   };

@@ -20,6 +20,7 @@
   const settings = { show: "all", type: "all", ...S.memory.get(SETTINGS_KEY, {}) };
   let tanks = [];
   let player = null;
+  let shown = null;   // the garage answer on screen
   let loads = 0;
 
   const finder = S.makeFinder({ button: "Show marks", placeholder: "Your nickname (EU server)", value: name, className: "page-finder", choose: (n) => { name = n; load(); } });
@@ -31,19 +32,33 @@
   async function load() {
     const load = ++loads;
     if (!name) { status.textContent = "Type your nickname to see your marks."; finder.input.focus(); return; }
-    status.textContent = `Loading ${name}'s tanks…`;
+    // What was kept from last time at once, then the fresh answer (drawn again only if it changed).
+    const keptPlayer = S.peek("/player", { name });
+    const keptGarage = keptPlayer && S.peek("/garage", { account: keptPlayer.accountId });
+    if (keptGarage) show(keptPlayer, keptGarage);
+    else status.textContent = `Loading ${name}'s tanks…`;
     try {
-      player = await ask("/player", { name });
-      const garage = await ask("/garage", { account: player.accountId });
+      const fresh = await ask("/player", { name });
+      const garage = await ask("/garage", { account: fresh.accountId });
       if (load !== loads) return;
-      S.remember(player);
-      tanks = (garage.tanks ?? []).filter((tank) => tank.tier >= MIN_TIER);
-      status.textContent = "";
-      document.title = `${player.nickname} − Marks | Spotted`;
-      draw();
+      if (keptGarage && keptPlayer.accountId === fresh.accountId && S.same(keptGarage, garage)) {
+        S.setFreshness(body.querySelector(".refresh"), garage);
+      } else {
+        show(fresh, garage);
+      }
     } catch (error) {
-      if (load === loads) { status.textContent = error.message; body.replaceChildren(); }
+      if (load === loads && !keptGarage) { status.textContent = error.message; body.replaceChildren(); }
     }
+  }
+
+  function show(found, garage) {
+    player = found;
+    shown = garage;
+    S.remember(player);
+    tanks = (garage.tanks ?? []).filter((tank) => tank.tier >= MIN_TIER);
+    status.textContent = "";
+    document.title = `${player.nickname} − Marks | Spotted`;
+    draw();
   }
 
   function draw() {
@@ -62,7 +77,9 @@
       totals.appendChild(stat);
     }
 
-    body.replaceChildren(make("h2", "player-name marks-who", player.nickname), totals, bets(), grid());
+    const who = make("div", "page-who");
+    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player), S.makeFreshness(shown, load, 600));
+    body.replaceChildren(who, totals, bets(), grid());
   }
 
   /** Tanks without three marks yet where the player does best against what's expected (WN8). */

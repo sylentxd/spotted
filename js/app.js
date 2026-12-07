@@ -57,17 +57,10 @@
     return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
   };
 
-  async function ask(path, params) {
-    let response;
-    try {
-      response = await fetch(`${API}${path}?${new URLSearchParams(params)}`);
-    } catch {
-      throw new Error("Couldn't reach the helper. Check your connection and try again.");
-    }
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.error || "Wargaming didn't answer. Try again in a minute.");
-    return data;
-  }
+  // Asking the helper (js/shared.js): answers are kept in this browser, shown at once next time, and
+  // stand in (marked as old) when Wargaming doesn't answer.
+  const S = window.Spotted;
+  const ask = S.ask;
 
   // --- Colours: WN8 and win rate, from weak to unicum ---------------------------------------------------
 
@@ -144,6 +137,9 @@
     if (player.lastBattle) bits.push(`Last battle ${ago(player.lastBattle)}`);
     if (player.created) bits.push(`playing since ${new Date(player.created * 1000).getFullYear()}`);
     meta.textContent = bits.join(" · ");
+    if (bits.length) meta.append(" · ");
+    meta.appendChild(S.makeFreshness(player, () => load(), 300));
+    title.appendChild(S.makeCopyLink(player, "pill pill--button"));
     header.append(title, meta);
     return header;
   }
@@ -311,6 +307,15 @@
       app.replaceChildren(make("p", "message", "The helper isn't set up yet (js/config.js)."));
       return;
     }
+    // First what was kept from last time (at once), then the fresh answer.
+    if (!parts) {
+      const keptPlayer = S.peek("/player", { name: playerName });
+      if (keptPlayer) {
+        showPlayer(keptPlayer);
+        const keptGarage = S.peek("/garage", { account: keptPlayer.accountId });
+        if (keptGarage) garage.render(keptGarage.tanks ?? []);
+      }
+    }
     let player;
     try {
       player = await ask("/player", { name: playerName });
@@ -320,6 +325,18 @@
       return;   // a later try may work; what's on screen stays
     }
     if (stale()) return;
+    showPlayer(player);
+    try {
+      const { tanks } = await ask("/garage", { account: player.accountId });
+      if (stale()) return;
+      garage.render(tanks ?? []);
+    } catch (error) {
+      console.warn("wot: no garage", error);   // the garage on screen (if any) stays
+    }
+  }
+
+  /** The player's header and numbers: drawn the first time, swapped in after. */
+  function showPlayer(player) {
     document.title = `${player.nickname} − Stats | Spotted`;
     remember(player);
     const header = makeHeader(player);
@@ -332,14 +349,6 @@
       parts.header.replaceWith(header);
       parts.stats.replaceWith(stats);
       parts = { header, stats };
-    }
-    updated.textContent = `Updated ${new Date(player.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
-    try {
-      const { tanks } = await ask("/garage", { account: player.accountId });
-      if (stale()) return;
-      garage.render(tanks ?? []);
-    } catch (error) {
-      console.warn("wot: no garage", error);   // the garage on screen (if any) stays
     }
   }
 
@@ -372,7 +381,7 @@
     }
     if (stale()) return;
     document.title = `[${clan.tag}] ${clan.name} − Clan | Spotted`;
-    updated.textContent = `Updated ${new Date(clan.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+    updated.replaceChildren(S.makeFreshness(clan, () => load(), 600));
     const header = makeClanHeader(clan);
     const stats = makeClanStats(clan);
     if (!clanView || clanView.tag !== clanTag) {

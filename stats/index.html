@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Which build this is: the deploy workflow writes its run id here (js/updating.js). -->
+  <meta name="spotted-build" content="dev">
   <title>Stats | Spotted</title>
   <!-- Stats used to live here: it's the main page now. Old links (/stats/?player=Name) go there. -->
   <script>location.replace("../" + (location.protocol === "file:" ? "index.html" : "") + location.search + location.hash);</script>

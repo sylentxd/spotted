@@ -13,6 +13,7 @@
   --line: #1f1f1f;
   --line-hover: #4a4a4a;
   --accent: #e6b450;   /* the gun sight's gold */
+  --green: #5bd08a;   /* just updated */
   --red: #f5222d;      /* the logo's red: the page you're on and personal rating */
   --page: 100rem;      /* the page's width */
   color-scheme: dark;
@@ -86,8 +87,8 @@ body {
 }
 .nav-icon { flex-shrink: 0; width: 20px; height: 20px; color: var(--text-muted); transition: color 0.2s; }
 a.nav-item:hover, a.nav-item:focus-visible { background: #141414; color: var(--text); outline: none; }
-a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--accent); }
-/* The page you're on: lit, with a gold line under it. */
+a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--red); }
+/* The page you're on: lit, with a red line under it. */
 .nav-item[aria-current="page"] { background: #141414; color: var(--text); }
 .nav-item[aria-current="page"] .nav-icon { color: var(--red); }
 .nav-item[aria-current="page"]::after {
@@ -819,4 +820,81 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   .compare-row { grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr); }
   .compare-cell { padding: 0 0.5rem; }
   .marks-tier { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 17. Freshness, copy links (js/shared.js) ------------------------------------------------------------- */
+/* "Updated 3 minutes ago"; red when it's kept numbers because Wargaming isn't answering. */
+/* "🕒 Updated 3 minutes ago  ↻ Refresh in 4:32" (js/shared.js makeFreshness), as on Cheevio. */
+.refresh { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; color: var(--text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.refresh-when { display: inline-flex; align-items: center; gap: 0.35rem; cursor: default; transition: color 0.3s; }
+.refresh-icon { display: inline-flex; }
+.refresh-icon svg { display: block; }
+.refresh--now .refresh-when { color: var(--green); }      /* just updated: green, with the tick */
+.refresh--stale .refresh-when { color: #ff7b75; }         /* Wargaming isn't answering */
+.refresh-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.refresh-button:hover, .refresh-button:focus-visible { color: var(--text); outline: none; }
+.refresh-button:disabled { opacity: 0.45; cursor: default; color: var(--text-muted); }
+.player-meta .refresh, .spin-status .refresh, .page-status .refresh { font-size: inherit; }
+/* A player's name with "Copy link" and the freshness beside it (Marks, Milestones). */
+.page-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 2rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.page .page-who .player-name { margin-top: 0; }
+.page-who .page-button { padding: 0.3rem 0.7rem; font-size: 0.78rem; }
+.compare-fresh { margin: -0.75rem 0 1rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+/* "Copy link" beside a player's name on Stats: a pill like EU and PR, but a button. */
+.pill--button { background: transparent; font: inherit; font-size: 0.72rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+.pill--button:hover, .pill--button:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+
+
+/* "New version of Spotted on its way" / "Spotted is updated" (js/updating.js), as on Cheevio. */
+.site-updating {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line-hover);
+  border-radius: 999px;
+  background: #0b0b0b;
+  box-shadow: 0 10px 30px -10px #000;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  animation: site-updating-in 0.3s ease-out;
+}
+.site-updating-text { overflow: hidden; text-overflow: ellipsis; }
+.site-updating-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
+.site-updating--running .site-updating-dot { animation: site-updating-pulse 1.4s ease-in-out infinite; }
+.site-updating--done .site-updating-dot { background: var(--green); }
+.site-updating-action {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--line-hover);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.3s;
+}
+.site-updating-action:hover, .site-updating-action:focus-visible { border-color: var(--text-soft); outline: none; }
+@keyframes site-updating-in {
+  from { opacity: 0; transform: translate(-50%, 0.5rem); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes site-updating-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .site-updating, .site-updating--running .site-updating-dot { animation: none; }
 }

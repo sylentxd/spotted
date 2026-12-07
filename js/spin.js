@@ -200,9 +200,17 @@
     if (!platoonNote.dataset.error) platoonNote.textContent = mates.length ? "Only tanks you all play." : "Add up to two mates: only tanks you all play.";
   }
   async function loadMate(name) {
+    const build = (player, { tanks }) => ({ nickname: player.nickname, accountId: player.accountId,
+      tanks: new Map((tanks ?? []).filter((tank) => tank.battles > 0).map((tank) => [tank.id, tank])) });
+    // Kept from last time: straight away (and fetched again quietly, for next time).
+    const keptPlayer = S.peek("/player", { name });
+    const keptGarage = keptPlayer && S.peek("/garage", { account: keptPlayer.accountId });
+    if (keptGarage) {
+      ask("/player", { name }).then((player) => ask("/garage", { account: player.accountId })).catch(() => {});
+      return build(keptPlayer, keptGarage);
+    }
     const player = await ask("/player", { name });
-    const { tanks } = await ask("/garage", { account: player.accountId });
-    return { nickname: player.nickname, accountId: player.accountId, tanks: new Map((tanks ?? []).filter((tank) => tank.battles > 0).map((tank) => [tank.id, tank])) };
+    return build(player, await ask("/garage", { account: player.accountId }));
   }
   async function addMate(name) {
     const note = (text) => { platoonNote.dataset.error = text ? "1" : ""; platoonNote.textContent = text; };
@@ -736,39 +744,60 @@
   // --- Loading a garage ---------------------------------------------------------------------------------
 
   let loads = 0;
+  let shownGarage = null;   // the garage answer on the wheel now (kept or fresh)
   async function load(name) {
     const load = ++loads;
     loadButton.disabled = true;
-    status.textContent = `Loading ${name}'s garage…`;
+    // What was kept from last time goes on the wheel at once; the fresh answer replaces it only if
+    // something changed (so the wheel doesn't reshuffle for nothing).
+    const keptPlayer = S.peek("/player", { name });
+    const keptGarage = keptPlayer && S.peek("/garage", { account: keptPlayer.accountId });
+    if (keptGarage) await apply(keptPlayer, keptGarage, load);
+    else status.textContent = `Loading ${name}'s garage…`;
     try {
       const player = await ask("/player", { name });
-      const { tanks } = await ask("/garage", { account: player.accountId });
+      const fresh = await ask("/garage", { account: player.accountId });
       if (load !== loads) return;
-      accountId = player.accountId;
-      garage = (tanks ?? []).filter((tank) => tank.battles > 0);
-      settings.player = player.nickname;
-      S.remember(player);
-      input.value = player.nickname;
-      skipped = new Set();
-      document.title = `${player.nickname} − Spin | Spotted`;
-      status.textContent = `${player.nickname}'s garage: ${number(garage.length)} tanks played.`;
-      // The platoon from last time (minus the player, if they were in it).
-      const wanted = settings.platoon.filter((mate) => mate.toLowerCase() !== player.nickname.toLowerCase());
-      const missing = wanted.filter((mate) => !mates.some((item) => item.nickname.toLowerCase() === mate.toLowerCase()));
-      mates = mates.filter((mate) => mate.accountId !== accountId && wanted.some((item) => item.toLowerCase() === mate.nickname.toLowerCase()));
-      const loaded = await Promise.all(missing.map((mate) => loadMate(mate).catch(() => null)));
-      if (load !== loads) return;
-      mates.push(...loaded.filter(Boolean));
-      settings.platoon = mates.map((mate) => mate.nickname);
-      body.hidden = false;
-      result.replaceChildren();
-      drawFilters();
-      changed();
+      if (!keptGarage || keptPlayer.accountId !== player.accountId || !S.same(keptGarage, fresh) || spinning) {
+        if (!spinning) await apply(player, fresh, load);
+      } else {
+        shownGarage = fresh;
+        sayGarage(player);
+      }
     } catch (error) {
-      if (load === loads) status.textContent = error.message;
+      if (load === loads && !keptGarage) status.textContent = error.message;
     } finally {
       if (load === loads) loadButton.disabled = false;
     }
+  }
+
+  /** "Sylentxd's garage: 241 tanks played. Updated 3 minutes ago" */
+  function sayGarage(player) {
+    status.replaceChildren(`${player.nickname}'s garage: ${number(garage.length)} tanks played · `, S.makeFreshness(shownGarage, () => load(player.nickname), 600));
+  }
+
+  async function apply(player, answer, load) {
+    accountId = player.accountId;
+    shownGarage = answer;
+    garage = (answer.tanks ?? []).filter((tank) => tank.battles > 0);
+    settings.player = player.nickname;
+    S.remember(player);
+    input.value = player.nickname;
+    skipped = new Set();
+    document.title = `${player.nickname} − Spin | Spotted`;
+    sayGarage(player);
+    // The platoon from last time (minus the player, if they were in it).
+    const wanted = settings.platoon.filter((mate) => mate.toLowerCase() !== player.nickname.toLowerCase());
+    const missing = wanted.filter((mate) => !mates.some((item) => item.nickname.toLowerCase() === mate.toLowerCase()));
+    mates = mates.filter((mate) => mate.accountId !== accountId && wanted.some((item) => item.toLowerCase() === mate.nickname.toLowerCase()));
+    const loaded = await Promise.all(missing.map((mate) => loadMate(mate).catch(() => null)));
+    if (load !== loads) return;
+    mates.push(...loaded.filter(Boolean));
+    settings.platoon = mates.map((mate) => mate.nickname);
+    body.hidden = false;
+    result.replaceChildren();
+    drawFilters();
+    changed();
   }
 
   // The wheel is drawn for its size: again when the window changes size.

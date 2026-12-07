@@ -60,8 +60,19 @@
       (!names.a ? finderA : finderB).input.focus();
       return;
     }
-    status.textContent = `Loading ${names.a} and ${names.b}…`;
-    result.classList.add("compare--loading");
+    // Both players as kept from last time, at once (then the fresh answers).
+    const keptA = S.peek("/player", { name: names.a });
+    const keptB = S.peek("/player", { name: names.b });
+    if (keptA && keptB) {
+      Object.assign(players, { a: keptA, b: keptB });
+      const ga = S.peek("/garage", { account: keptA.accountId });
+      const gb = S.peek("/garage", { account: keptB.accountId });
+      Object.assign(garages, ga && gb ? { a: ga.tanks ?? [], b: gb.tanks ?? [] } : { a: null, b: null });
+      draw();
+    } else {
+      status.textContent = `Loading ${names.a} and ${names.b}…`;
+      result.classList.add("compare--loading");
+    }
     try {
       const [a, b] = await Promise.all([ask("/player", { name: names.a }), ask("/player", { name: names.b })]);
       if (load !== loads) return;
@@ -74,7 +85,7 @@
       Object.assign(garages, { a: ga.tanks ?? [], b: gb.tanks ?? [] });
       draw();
     } catch (error) {
-      if (load !== loads) return;
+      if (load !== loads || (keptA && keptB)) return;
       status.textContent = error.message;
     } finally {
       if (load === loads) result.classList.remove("compare--loading");
@@ -147,7 +158,10 @@
     });
     actions.append(copy, swap);
 
-    result.replaceChildren(top, score, table, actions, common());
+    const older = [a, b].reduce((x, y) => ((Number(y.at) || 0) < (Number(x.at) || 0) ? y : x));
+    const fresh = make("p", "compare-fresh");
+    fresh.appendChild(S.makeFreshness(older, load, 300));
+    result.replaceChildren(top, score, fresh, table, actions, common());
   }
 
   /** The tanks both have played, most played (together) first. */
