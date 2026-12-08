@@ -100,9 +100,21 @@
     if (player.lastBattle) bits.push(`Last battle ${ago(player.lastBattle)}`);
     if (player.created) bits.push(`playing since ${new Date(player.created * 1000).getFullYear()}`);
     meta.textContent = bits.join(" · ");
-    if (bits.length) meta.append(" · ");
-    meta.appendChild(S.makeFreshness(player, () => load(), 300));
-    title.appendChild(S.makeCopyLink(player, "pill pill--button", { keepQuery: true }));   // with the garage's filters
+
+    // The links under the name, as on Cheevio: Wargaming's page for them, their Wrapped, Copy link,
+    // and "Updated … · ↻ Refresh".
+    const links = make("p", "player-links");
+    const official = make("a", "player-action", "Wargaming profile ↗");
+    official.href = `https://worldoftanks.eu/en/community/accounts/${encodeURIComponent(player.accountId)}-${encodeURIComponent(player.nickname)}/`;
+    official.target = "_blank";
+    official.rel = "noopener noreferrer";
+    official.title = "Their profile on worldoftanks.eu";
+    const wrapped = make("a", "player-action player-action--wrapped", "Wrapped");
+    wrapped.href = `wrapped/?${new URLSearchParams({ player: player.nickname })}`;
+    wrapped.title = "Their World of Tanks career, as slides";
+    links.append(official, wrapped,
+      S.makeCopyLink(player, "player-action", { keepQuery: true }),   // with the garage's filters
+      S.makeFreshness(player, () => load(), 300));
     const scoreSlot = make("span", "score-slot");
     if (shownScore != null) {
       const pill = S.makeRankPill(shownScore, { href: "?board" });
@@ -110,7 +122,7 @@
       scoreSlot.appendChild(pill);
     }
     title.appendChild(scoreSlot);
-    header.append(title, meta);
+    header.append(title, ...(bits.length ? [meta] : []), links);
     return header;
   }
 

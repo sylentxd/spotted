@@ -77,7 +77,7 @@
     const medalBox = make("section", "miles-section");
     const tankBox = make("section", "miles-section");
     const who = make("div", "page-who");
-    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player), S.makeFreshness(player, load, 300));
+    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player, "player-action"), S.makeFreshness(player, load, 300));
     body.replaceChildren(who, counts(player), tankBox, medalBox);
     if (!player.stats.battles) return;
     const fill = (box, path, params, draw, label) => {

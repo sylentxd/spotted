@@ -190,16 +190,34 @@
 
   /** A button that copies a link to this page for `player` (?player=Name). With keepQuery the rest of the
       address stays (the Stats page's garage filters). */
+  // A chain link, as on Cheevio.
+  const CHAIN_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.5" stroke-linecap="round"><path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.7.7"/>'
+    + '<path d="M9.2 6.8a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.7-.7"/></svg>';
+
+  /** "🔗 Copy link" (as on Cheevio): a link to this page for the player; "Copied!" in green for a moment. */
   function makeCopyLink(player, className = "page-button", { keepQuery = false } = {}) {
-    const button = make("button", className, "Copy link");
+    const button = make("button", `${className} copy-link`);
     button.type = "button";
+    button.title = "Copy a link to this page";
+    button.innerHTML = CHAIN_ICON;
+    const label = make("span", "", "Copy link");
+    button.appendChild(label);
+    let timer = 0;
     button.addEventListener("click", async () => {
       const link = new URL(location.href);
       if (!keepQuery) link.search = "";
       link.searchParams.set("player", player.nickname);
       link.hash = "";
-      try { await navigator.clipboard.writeText(link.href); button.textContent = "Link copied"; } catch { button.textContent = "Couldn't copy"; }
-      setTimeout(() => { button.textContent = "Copy link"; }, 2000);
+      let done = false;
+      try { await navigator.clipboard.writeText(link.href); done = true; } catch { /* not allowed */ }
+      label.textContent = done ? "Copied!" : "Couldn't copy";
+      button.classList.toggle("copy-link--copied", done);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        label.textContent = "Copy link";
+        button.classList.remove("copy-link--copied");
+      }, 1800);
     });
     return button;
   }

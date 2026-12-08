@@ -947,11 +947,21 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 /* A player's name with "Copy link" and the freshness beside it (Marks, Milestones). */
 .page-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 2rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
 .page .page-who .player-name { margin-top: 0; }
-.page-who .page-button { padding: 0.3rem 0.7rem; font-size: 0.78rem; }
+.page-who .player-action { font-size: 0.8125rem; }
 .compare-fresh { margin: -0.75rem 0 1rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
-/* "Copy link" beside a player's name on Stats: a pill like EU and PR, but a button. */
-.pill--button { background: transparent; font: inherit; font-size: 0.72rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
-.pill--button:hover, .pill--button:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+/* The links under a player's name on Stats, as on Cheevio: "Wargaming profile ↗ · ★ Wrapped ·
+   🔗 Copy link · 🕒 Updated 3 minutes ago ↻ Refresh", small and grey, white on hover. */
+.player-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; margin: 0.4rem 0 0; font-size: 0.8125rem; }
+.player-action { padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; text-decoration: none; cursor: pointer; transition: color 0.2s; }
+.player-action:hover, .player-action:focus-visible { color: var(--text); outline: none; }
+.player-action--wrapped { color: var(--accent); }
+.player-action--wrapped::before { content: "\2605  "; }
+.player-action--wrapped:hover, .player-action--wrapped:focus-visible { color: #ffd27a; }
+.player-links .refresh { font-size: inherit; }
+/* "Copy link" with its chain (every page): green "Copied!" for a moment after a click. */
+.copy-link { display: inline-flex; align-items: center; gap: 0.35rem; }
+.copy-link svg { flex: none; width: 1.05em; height: 1.05em; }
+.copy-link--copied, .copy-link--copied:hover { color: var(--green); }
 
 
 /* "New version of Spotted on its way" / "Spotted is updated" (js/updating.js), as on Cheevio. */

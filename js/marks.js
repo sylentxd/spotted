@@ -81,7 +81,7 @@
     }
 
     const who = make("div", "page-who");
-    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player), S.makeFreshness(shown, load, 600));
+    who.append(make("h2", "player-name", player.nickname), S.makeCopyLink(player, "player-action"), S.makeFreshness(shown, load, 600));
     body.replaceChildren(who, totals, bets(), grid());
     showPicked();
   }
