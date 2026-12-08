@@ -50,7 +50,8 @@
      GET /clanlog?tag=D4ME
        200 { "tag", "at", "since", "members": [{ "accountId", "nickname", "wn8", "score", "base", "multiplier",
                                                  "rank", "marks": [one, two, three], "aces", "detailAt",
-                                                 "week": { "battles", "wins", "wn8", "score" } | null,
+                                                 "week": { "battles", "wins", "damage", "frags", "spotted",
+                                                           "wn8", "score" } | null,
                                                  "today" / "yesterday": { "battles", "wins", "damage", "frags",
                                                  "spotted" } | null }, …], "today": "2026-12-07" (UTC),
              "feed": [{ "at", "type", "name", … }, …], "history": [{ "d", "members", "wn8", "wr", "score", "active" }, …] }
@@ -60,9 +61,9 @@
 
      GET /scoreboard?limit=100
        200 { "players": [{ "accountId", "nickname", "clanTag", "clanColor", "score", "multiplier", "wn8",
-                           "battles", "marks", "aces", "counted" }, …] }
+                           "battles", "marks", "aces", "counted" }, …], "total" }
            Everyone looked up on Spotted (and every member of a clan in TRACKED_CLANS), by Spotted score,
-           highest first. Kept for a minute.
+           highest first; "total": how many players are on it (sylent.eu shows it). Kept for a minute.
 
      GET /scoreboard/hide?account=<account id>[&undo=1]      (only for EXEMPT_IPS: the owner)
        200 { "hidden": id } / { "shown": id }
@@ -595,6 +596,10 @@ async function clanLog(url, env, cors) {
       rank: member.detailAt ? member.rank : null, marks: member.marks ?? null, aces: member.aces ?? null, detailAt: member.detailAt ?? 0,
       week: old ? {
         battles: member.battles - old.b, wins: member.wins - old.w,
+        // damage, kills and spots: for the member of the week (null with an older snapshot that lacks them)
+        damage: old.d != null ? member.damage - old.d : null,
+        frags: old.f != null ? member.frags - old.f : null,
+        spotted: old.sp != null ? member.spotted - old.sp : null,
         wn8: member.wn8 != null && old.wn8 != null ? member.wn8 - old.wn8 : null,
         score: member.detailAt && old.s != null ? member.score - old.s : null,
       } : null,
@@ -626,9 +631,12 @@ async function scoreboard(url, env, ctx, cors) {
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit")) || 100));
   if (!env.SCOREBOARD) return reply({ error: "The scoreboard isn't set up yet." }, 502, cors);
   try {
-    const players = await cached(ctx, `scoreboard/${SCORE_RULES}/${limit}`, () =>
-      env.SCOREBOARD.get(env.SCOREBOARD.idFromName("global")).top(limit), BOARD_SECONDS);
-    return reply({ players }, 200, { ...cors, "Cache-Control": "no-store" });
+    const it = () => env.SCOREBOARD.get(env.SCOREBOARD.idFromName("global"));
+    const [players, total] = await Promise.all([
+      cached(ctx, `scoreboard/${SCORE_RULES}/${limit}`, () => it().top(limit), BOARD_SECONDS),
+      cached(ctx, `total/${SCORE_RULES}`, () => it().total(), BOARD_SECONDS),
+    ]);
+    return reply({ players, total: total?.players ?? null }, 200, { ...cors, "Cache-Control": "no-store" });
   } catch (error) {
     console.error("scoreboard:", error);
     return reply({ error: "The scoreboard didn't answer. Try again in a minute." }, 502, cors);
@@ -698,6 +706,12 @@ export class Scoreboard extends DurableObject {
   }
 
   /** The highest scores (counted with the current rules), highest first. */
+  /** How many players are on the scoreboard: { players } (sylent.eu shows it under Spotted). */
+  total() {
+    return this.sql.exec("SELECT COUNT(*) AS players FROM players WHERE rules = ? AND score IS NOT NULL AND nickname IS NOT NULL",
+      SCORE_RULES).one();
+  }
+
   top(limit) {
     return this.sql.exec(`SELECT account_id AS accountId, nickname, clan_tag AS clanTag, clan_color AS clanColor, score,
       multiplier, wn8, battles, marks, aces, counted FROM players
