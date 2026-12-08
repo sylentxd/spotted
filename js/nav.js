@@ -17,13 +17,12 @@
     compare: '<rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>',
     wrapped: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 12h18M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5"/>',
     milestones: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
-    out: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   };
 
   // href: from the site's top folder.
   const PAGES = [
     { id: "stats", name: "Stats", href: "/", ready: true, nav: true },
-    // On the right, by sylent.eu.
+    // On the right.
     { id: "clan", name: "Our Clan", href: "https://dopamine.sylent.eu/", ready: true, right: true, title: "Dopamine [D4ME], our clan's own site" },
     { id: "spin", name: "Spin", href: "/spin/", ready: true },
     { id: "marks", name: "Marks", href: "/marks/", ready: true },
@@ -86,12 +85,6 @@
     (item.right ? right : nav).appendChild(link);
   }
 
-  const out = make("a", "nav-item nav-item--out");
-  out.href = "https://sylent.eu/";
-  out.innerHTML = icon("out");
-  out.appendChild(make("span", "nav-name", "sylent.eu"));
-
-  right.appendChild(out);
   panel.append(brand, nav, right);
   bar.appendChild(panel);
 
@@ -109,7 +102,7 @@
   panel.addEventListener("click", (event) => {
     const link = event.target.closest("a.nav-item");
     const line = bar.querySelector('[aria-current="page"] .nav-line');
-    const elsewhere = new URL(link?.href ?? location.href).origin !== location.origin;   // Our Clan, sylent.eu
+    const elsewhere = new URL(link?.href ?? location.href).origin !== location.origin;   // Our Clan
     if (!link || !line || elsewhere || link.getAttribute("aria-current") === "page") return;
     try { sessionStorage.setItem(LINE_KEY, JSON.stringify({ ...lineBox(line), at: Date.now() })); } catch { /* fine */ }
   });

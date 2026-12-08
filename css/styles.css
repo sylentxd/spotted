@@ -113,9 +113,8 @@ a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--re
 .nav-item--wip { padding: 0.6rem 0.7rem; color: #575757; font-weight: 400; cursor: default; }
 .nav-item--wip .nav-icon { color: #444; }
 .nav-wip { margin-left: -0.15rem; color: rgba(230, 180, 80, 0.55); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em; }
-/* On the right: Our Clan, then sylent.eu. */
+/* On the right: Our Clan. */
 .nav-right { display: flex; flex-shrink: 0; align-items: center; gap: 0.3rem; }
-.nav-item--out { flex-shrink: 0; color: var(--text-muted); font-size: 0.9rem; }
 @media (max-width: 2200px) {
   .nav-item--wip { padding: 0.6rem; }
   .nav-item--wip :is(.nav-name, .nav-wip) { display: none; }
