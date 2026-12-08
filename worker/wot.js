@@ -63,7 +63,7 @@
        200 { "players": [{ "accountId", "nickname", "clanTag", "clanColor", "score", "multiplier", "wn8",
                            "battles", "marks", "aces", "counted" }, …], "total" }
            Everyone looked up on Spotted (and every member of a clan in TRACKED_CLANS), by Spotted score,
-           highest first; "total": how many players are on it (sylent.eu shows it). Kept for a minute.
+           highest first; "total": how many players are on it and "latest": when the last was counted (sylent.eu shows both). Kept for a minute.
 
      GET /scoreboard/hide?account=<account id>[&undo=1]      (only for EXEMPT_IPS: the owner)
        200 { "hidden": id } / { "shown": id }
@@ -636,7 +636,7 @@ async function scoreboard(url, env, ctx, cors) {
       cached(ctx, `scoreboard/${SCORE_RULES}/${limit}`, () => it().top(limit), BOARD_SECONDS),
       cached(ctx, `total/${SCORE_RULES}`, () => it().total(), BOARD_SECONDS),
     ]);
-    return reply({ players, total: total?.players ?? null }, 200, { ...cors, "Cache-Control": "no-store" });
+    return reply({ players, total: total?.players ?? null, latest: total?.latest ?? null }, 200, { ...cors, "Cache-Control": "no-store" });
   } catch (error) {
     console.error("scoreboard:", error);
     return reply({ error: "The scoreboard didn't answer. Try again in a minute." }, 502, cors);
@@ -706,9 +706,9 @@ export class Scoreboard extends DurableObject {
   }
 
   /** The highest scores (counted with the current rules), highest first. */
-  /** How many players are on the scoreboard: { players } (sylent.eu shows it under Spotted). */
+  /** How many players are on the scoreboard, and when the last was counted: { players, latest } (for sylent.eu). */
   total() {
-    return this.sql.exec("SELECT COUNT(*) AS players FROM players WHERE rules = ? AND score IS NOT NULL AND nickname IS NOT NULL",
+    return this.sql.exec("SELECT COUNT(*) AS players, MAX(counted) AS latest FROM players WHERE rules = ? AND score IS NOT NULL AND nickname IS NOT NULL",
       SCORE_RULES).one();
   }
 
