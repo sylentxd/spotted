@@ -540,8 +540,21 @@
   }
 
   /** The player's header and numbers: drawn the first time, swapped in after. */
+  // Cheevio's site achievements (cheevio.sylent.eu): looking up a player here unlocks "Tanker" there. Kept in
+  // a cookie for every sylent.eu site ("sylent_feats": ids, comma-separated), which Cheevio reads; nothing is sent.
+  function cheevioFeat(id) {
+    try {
+      const had = decodeURIComponent(document.cookie.match(/(?:^|;\s*)sylent_feats=([^;]*)/)?.[1] ?? "");
+      const ids = new Set(had.split(",").filter(Boolean));
+      if (ids.has(id)) return;
+      ids.add(id);
+      document.cookie = `sylent_feats=${encodeURIComponent([...ids].join(","))}; domain=.sylent.eu; path=/; max-age=31536000; SameSite=Lax; Secure`;
+    } catch { /* cookies off: no achievement, nothing else changes */ }
+  }
+
   function showPlayer(player) {
     document.title = `${player.nickname} − Stats | Spotted`;
+    cheevioFeat("tanker");
     S.remember(player);
     if (!before.has(player.accountId)) before.set(player.accountId, lastSeen(player.accountId));
     keepSeen(player.accountId, { stats: statNumbers(player) });
