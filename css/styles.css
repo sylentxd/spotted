@@ -59,9 +59,9 @@ body {
   backdrop-filter: blur(10px);
 }
 .navbar-panel { display: flex; align-items: center; gap: 2rem; padding: 0.6rem 1.75rem; }
-.nav-brand { flex-shrink: 0; display: block; height: 5.25rem; transition: opacity 0.2s; }
+.nav-brand { flex-shrink: 0; display: flex; align-items: center; height: 5.25rem; transition: opacity 0.2s; }
 .nav-brand:hover, .nav-brand:focus-visible { opacity: 0.85; outline: none; }
-.nav-logo { display: block; width: auto; height: 100%; }
+.nav-logo { display: block; width: auto; height: 2.6rem; }   /* the wide stencil logo, centred in the bar's height */
 .nav-items {
   display: flex;
   flex: 1;
@@ -122,6 +122,7 @@ a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--re
 @media (max-width: 1000px) {
   .navbar-panel { gap: 1rem; padding: 0.5rem 1rem; }
   .nav-brand { height: 4rem; }
+  .nav-logo { height: 2rem; }
   .nav-items { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .nav-items::-webkit-scrollbar { display: none; }
   .nav-right .nav-name { display: none; }

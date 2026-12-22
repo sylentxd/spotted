@@ -57,7 +57,7 @@
   const brand = make("a", "nav-brand");
   brand.href = page("");
   brand.dataset.nav = "";   // on the main page (js/app.js): back to the search without a reload
-  brand.innerHTML = `<img class="nav-logo" src="${new URL("assets/logo.webp", root).href}" width="720" height="388" alt="Spotted">`;
+  brand.innerHTML = `<img class="nav-logo" src="${new URL("assets/logo.svg", root).href}" width="1073" height="207" alt="Spotted">`;
 
   const nav = make("nav", "nav-items");
   nav.setAttribute("aria-label", "Pages");
