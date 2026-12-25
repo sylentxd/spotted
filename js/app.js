@@ -112,8 +112,9 @@
     const wrapped = make("a", "player-action player-action--wrapped", "Wrapped");
     wrapped.href = `wrapped/?${new URLSearchParams({ player: player.nickname })}`;
     wrapped.title = "Their World of Tanks career, as slides";
-    links.append(official, wrapped,
+    links.append(official,
       S.makeCopyLink(player, "player-action", { keepQuery: true }),   // with the garage's filters
+      wrapped,
       S.makeFreshness(player, () => load(), 300));
     const scoreSlot = make("span", "score-slot");
     if (shownScore != null) {
@@ -160,8 +161,6 @@
     };
     const fixed = (value) => value.toFixed(2);
     box.append(
-      tile(number(s.battles), "Battles", { note: `${number(s.wins)} wins · ${number(s.losses)} losses · ${number(s.draws)} draws` }),
-      tile(percent(winRate), "Win rate", { colour: winColour(winRate), key: "winRate", shown: percent }),
       tile(player.wn8 == null ? "–" : number(player.wn8), "WN8", {
         colour: wn8Colour(player.wn8), key: "wn8",
         note: rating(player.wn8, WN8_TIERS, "WN8 compares damage, kills, spots, defence and wins with what's expected in the same tanks."),
@@ -170,6 +169,8 @@
         colour: wnxColour(player.wnx), key: "wnx",
         note: rating(player.wnx, WNX_TIERS, "WNX (tomato.gg's rating) compares damage with assisted damage, kills and spots with what a player around average does in the same tanks. Wins don't count."),
       }),
+      tile(percent(winRate), "Win rate", { colour: winColour(winRate), key: "winRate", shown: percent }),
+      tile(number(s.battles), "Battles", { note: `${number(s.wins)} wins · ${number(s.losses)} losses · ${number(s.draws)} draws` }),
       tile(number(per(s.damage, s.battles)), "Avg. damage", { note: `Best: ${number(s.maxDamage)} damage in one battle`, key: "damage" }),
       tile(number(s.assisted), "Avg. assist", { note: "Damage done by others to tanks you spotted or tracked, a battle", key: "assist" }),
       tile(number(per(s.xp, s.battles)), "Avg. XP", { note: `Best: ${number(s.maxXp)} XP in one battle`, key: "xp" }),
@@ -244,7 +245,20 @@
       return element;
     };
     const tierSelect = select("Tier", [["all", "All tiers"], ...ROMAN.slice(1, 11).reverse().map((roman, i) => [String(10 - i), `Tier ${roman}`])], "tier");
-    const typeSelect = select("Type", [["all", "All types"], ...TYPES], "type");
+    // The types as buttons, side by side; set like the selects (value) by "Reset filters".
+    const typeTabs = make("div", "type-tabs");
+    typeTabs.setAttribute("role", "group");
+    typeTabs.setAttribute("aria-label", "Type");
+    for (const [value, text] of [["all", "All"], ...TYPES]) {
+      const tab = Object.assign(make("button", "type-tab", text), { type: "button", value });
+      tab.addEventListener("click", () => { settings.type = selects.type.value = value; changed(); });
+      typeTabs.appendChild(tab);
+    }
+    selects.type = {
+      get value() { return settings.type; },
+      set value(value) { for (const tab of typeTabs.children) tab.setAttribute("aria-pressed", String(tab.value === value)); },
+    };
+    selects.type.value = settings.type;
     const nationSelect = select("Nation", [["all", "All nations"], ...Object.entries(NATIONS).sort((a, b) => a[1].localeCompare(b[1]))], "nation");
     const premiumSelect = select("Premium or not", [["all", "Premium and regular"], ["premium", "Premium only"], ["regular", "Regular only"]], "premium");
     const sortBox = make("div", "garage-sort");
@@ -260,7 +274,7 @@
       clearTimeout(typing);
       typing = setTimeout(save, 400);   // the address, once the typing stops
     });
-    controls.append(search, tierSelect, typeSelect, nationSelect, premiumSelect, sortBox);
+    controls.append(typeTabs, search, tierSelect, nationSelect, premiumSelect, sortBox);
 
     // Under the controls: the shown tanks added up (when it's not the whole garage), and a reset.
     const bar = make("div", "garage-bar");
@@ -276,7 +290,12 @@
     bar.append(summary, reset);
 
     const list = make("ol", "tank-list");
-    section.append(head, controls, bar, list);
+    // The columns' names, for the eye: each number has its own (hidden) name in its row.
+    const columns = make("div", "tank-columns");
+    columns.setAttribute("aria-hidden", "true");
+    for (const [name, label] of [["name", "Tank"], ["tier", "Tier"], ["battles", "Battles"], ["winrate", "Win rate"],
+      ["wn8", "WN8"], ["wnx", "WNX"], ["damage", "Damage"], ["marks", "Marks"]]) columns.appendChild(make("span", `tank-col tank-col--${name}`, label));
+    section.append(head, controls, bar, columns, list);
 
     function changed() { save(); draw(); }
 
@@ -356,6 +375,7 @@
     return [text.slice(0, at), make("mark", "find-match", text.slice(at, at + search.length)), text.slice(at + search.length)].filter((part) => part !== "");
   }
 
+  /** A tank's row in the garage; on phones the numbers that don't fit are in the part that opens. */
   function makeTankCard(tank, { search = "", open = new Set() } = {}) {
     const item = make("li", `tank${tank.premium ? " tank--premium" : ""}`);
     const art = make("div", "tank-art");
@@ -368,14 +388,15 @@
       image.decoding = "async";
       art.appendChild(image);
     }
-    art.appendChild(make("span", "tank-tier", ROMAN[tank.tier] ?? String(tank.tier)));
     const body = make("div", "tank-body");
     const name = make("h3", "tank-name");
     name.append(...marked(tank.name, search));
     name.title = tank.name;
-    const info = make("p", "tank-info", [typeName(tank.type), NATIONS[tank.nation] ?? tank.nation].filter(Boolean).join(" · ")
+    const tier = ROMAN[tank.tier] ?? String(tank.tier);
+    const info = make("p", "tank-info");
+    info.append(make("span", "tank-info-tier", `Tier ${tier} · `), [typeName(tank.type), NATIONS[tank.nation] ?? tank.nation].filter(Boolean).join(" · ")
       + (tank.premium ? " · Premium" : ""));
-    const badges = make("div", "tank-badges");
+    const badges = make("div", "tank-badges tank-col--marks");
     if (MASTERY[tank.mastery]) {
       const [label, kind] = MASTERY[tank.mastery];
       badges.appendChild(make("span", `badge badge--${kind}`, label));
@@ -386,27 +407,39 @@
     const now = tankNumbers(tank);
     const seen = before.get(parts?.player?.accountId);
     const then = seen?.tanks?.[tank.id];
-    const pair = (into, label, value, colour, key, shown = number) => {
+    const pair = (into, label, value, colour, key, shown = number, className = "") => {
+      const box = make("div", className);
       const dt = make("dt", "", label);
       const dd = make("dd", "", value);
       if (colour) dd.style.color = colour;
       const arrow = key && then ? makeChange(now[key], then[key], shown, seen.at) : null;
       if (arrow) dd.appendChild(arrow);
-      into.append(dt, dd);
+      box.append(dt, dd);
+      into.appendChild(box);
+      return box;
     };
     const fixed = (value) => value.toFixed(2);
     const winRate = per(tank.wins, tank.battles) * 100;
-    pair(numbers, "Battles", number(tank.battles));
-    pair(numbers, "Win rate", percent(winRate), winColour(winRate), "winRate", percent);
-    pair(numbers, "WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8), "wn8");
-    pair(numbers, "WNX", tank.wnx == null ? "–" : number(tank.wnx), wnxColour(tank.wnx), "wnx");
-    pair(numbers, "Damage", number(per(tank.damage, tank.battles)), "", "damage");
+    const wnx = ["WNX", tank.wnx == null ? "–" : number(tank.wnx), wnxColour(tank.wnx), "wnx", number];
+    const damage = ["Damage", number(per(tank.damage, tank.battles)), "", "damage", number];
+    pair(numbers, "Tier", tier, "", "", number, "tank-col--tier");
+    pair(numbers, "Battles", number(tank.battles), "", "", number, "tank-col--battles");
+    const winBox = pair(numbers, "Win rate", percent(winRate), winColour(winRate), "winRate", percent, "tank-col--winrate");
+    winBox.style.setProperty("--share", winRate / 100);
+    winBox.style.setProperty("--colour", winColour(winRate));
+    pair(numbers, "WN8", tank.wn8 == null ? "–" : number(tank.wn8), wn8Colour(tank.wn8), "wn8", number, "tank-col--wn8");
+    pair(numbers, ...wnx, "tank-col--wnx");
+    pair(numbers, ...damage, "tank-col--damage");
     body.append(name, info, badges, numbers);
 
     // Clicked (or Enter): more numbers, and the tank on the other pages.
     const more = make("div", "tank-more");
     more.id = `tank-more-${tank.id}`;
-    const extra = make("dl", "tank-numbers");
+    const extra = make("dl", "tank-extra");
+    // Not in the row on narrow screens (css shows these there).
+    pair(extra, "Battles", number(tank.battles), "", "", number, "tank-extra--phone");
+    pair(extra, ...wnx, "tank-extra--narrow");
+    pair(extra, ...damage, "tank-extra--phone");
     pair(extra, "Kills", fixed(per(tank.frags, tank.battles)), "", "kills", fixed);
     pair(extra, "Spots", fixed(per(tank.spotted, tank.battles)), "", "spots", fixed);
     if (tank.assisted != null) pair(extra, "Assist", number(per(tank.assisted, tank.battles)), "", "assist");
@@ -869,11 +902,10 @@
     garage = null;
     shownScore = null;
     updated.textContent = "";
-    // Invisible (not removed) on the home page, so the top bar is the same height on every page.
+    // Not on the home page: it has its own big one.
     topFinder?.classList.toggle("finder--off", !playerName && !clanTag && !onBoard);
-    // The menu's "Stats" and "Clan [TAG]" links: lit on their own page.
-    const onClan = Boolean(clanTag) && clanTag.toLowerCase() === CLAN.toLowerCase();
-    for (const [link, here] of [[statsLink, !onClan], [clanLink, onClan]]) {
+    // The menu's "Stats" and "Scoreboard" links: lit on their own page.
+    for (const [link, here] of [[statsLink, !onBoard], [boardLink, onBoard]]) {
       if (here) link?.setAttribute("aria-current", "page");
       else link?.removeAttribute("aria-current");
     }
@@ -959,13 +991,46 @@
     return box;
   }
 
+  /** The scoreboard's first five on the home page; only its link until (or unless) the helper answers. */
+  function makeHomeBoard() {
+    const box = make("section", "home-board");
+    const head = make("div", "home-board-head");
+    const all = make("a", "hero-clan", "See all →");
+    all.href = "?board";
+    all.dataset.nav = "";
+    all.setAttribute("aria-label", "See the whole scoreboard");
+    head.append(make("h2", "home-board-title", "Scoreboard"), all);
+    const list = make("ol", "home-board-list");
+    box.append(head, list);
+    const draw = (answer) => list.replaceChildren(...(answer?.players ?? []).slice(0, 5).map((entry, index) => {
+      const row = make("li");
+      const link = make("a", "home-board-row");
+      link.href = `?player=${encodeURIComponent(entry.nickname)}`;
+      link.dataset.nav = "";
+      const wn8 = make("span", "home-board-wn8");
+      if (entry.wn8 != null) {
+        const value = make("span", "", number(entry.wn8));
+        value.style.color = wn8Colour(entry.wn8);
+        wn8.append(value, " WN8");
+      }
+      link.append(make("span", "home-board-pos", String(index + 1)), make("span", "home-board-name", entry.nickname), wn8,
+        make("span", "home-board-score", number(entry.score)));
+      row.appendChild(link);
+      return row;
+    }));
+    const params = { limit: BOARD_SIZE };   // the same question as the scoreboard's page, so one kept answer does for both
+    draw(S.peek("/scoreboard", params));
+    if (API) ask("/scoreboard", params).then(draw, () => { /* what's there stays */ });
+    return box;
+  }
+
   function showHome() {
+    window.showBackdrop?.();
     loadCount++;   // a player's page still loading mustn't draw over the home page
     document.title = "Stats | Spotted";
     const hero = make("section", "hero");
-    const title = make("h1", "hero-heading", "Stats");
-    const tagline = make("p", "hero-tagline");
-    tagline.append(make("strong", "hero-tagline-lead", "Your World of Tanks stats, live."),
+    const title = make("h1", "hero-heading", "World of Tanks stats, live.");
+    const tagline = make("p", "hero-tagline",
       "WN8, win rate, marks of excellence and every tank in your garage. Type your nickname to see yours.");
     hero.append(title, tagline);
 
@@ -986,10 +1051,7 @@
     const recent = memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
     hero.appendChild(makeRecent());
 
-    const board = make("a", "hero-clan", "See the scoreboard →");
-    board.href = "?board";
-    board.dataset.nav = "";
-    hero.appendChild(board);
+    hero.appendChild(makeHomeBoard());
     hero.appendChild(make("p", "hero-note", "EU server only for now. Stats come from Wargaming's public API and refresh every few minutes."));
     if (!API) hero.appendChild(make("p", "hero-note hero-note--warn", "The helper isn't set up yet (js/config.js)."));
     app.replaceChildren(hero);
@@ -1004,9 +1066,12 @@
   /** The Stats page's search boxes (the top bar's, the home page's): the name chosen opens that player. */
   const wireFinder = (form) => S.wireFinder(form, { clear: true, choose: (name) => go({ player: name }) });
 
-  if (topFinder) wireFinder(topFinder);
+  if (topFinder) {
+    wireFinder(topFinder);
+    document.querySelector("#navbar .nav-brand")?.after(topFinder.parentElement);   // in the menu, under the logo
+  }
   const statsLink = document.querySelector('#navbar [data-page="stats"]');
-  const clanLink = document.querySelector('#navbar [data-page="clan"]');
+  const boardLink = document.querySelector('#navbar [data-page="board"]');
   // Links inside Spotted (the logo, recent players) change the view without a reload.
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-nav]");

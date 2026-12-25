@@ -351,6 +351,33 @@
     return marks;
   }
 
+  // --- The menu's "Recent players" ------------------------------------------------------------------------
+  // The last five, each with the WN8 kept from its last visit (js/nav.js makes the empty box).
+
+  const root = new URL("../", document.currentScript.src);
+  function drawMenuRecent() {
+    const box = document.querySelector("#navbar .nav-recent");
+    if (!box) return;
+    const players = recent().slice(0, 5);
+    box.replaceChildren(...(players.length ? [make("h2", "nav-recent-title", "Recent players")] : []), ...players.map((item) => {
+      const link = make("a", "nav-recent-player");
+      const url = new URL(root);
+      if (url.protocol === "file:") url.pathname += "index.html";
+      url.search = new URLSearchParams({ player: item.nickname });
+      link.href = url.href;
+      link.dataset.nav = "";   // on the main page (js/app.js): without a reload
+      link.appendChild(make("span", "nav-recent-name", item.nickname));
+      const wn8 = peek("/player", { name: item.nickname })?.wn8;
+      if (wn8 != null) {
+        const value = make("span", "", number(wn8));
+        value.style.color = wn8Colour(wn8);
+        value.title = "WN8";
+        link.appendChild(value);
+      }
+      return link;
+    }));
+  }
+
   // --- The player looked up last ---------------------------------------------------------------------
 
   const recent = () => memory.get(RECENT_KEY, []).filter((item) => item?.nickname && NICKNAME.test(item.nickname));
@@ -359,6 +386,7 @@
     const entry = { nickname: player.nickname, accountId: player.accountId };
     const others = recent().filter((item) => item.accountId !== entry.accountId);
     memory.set(RECENT_KEY, [entry, ...others].slice(0, RECENT_MAX));
+    drawMenuRecent();
     // The heart and the pins on the Stats page (js/app.js) follow a renamed player.
     if (memory.get("spotted.mine", null)?.accountId === entry.accountId) memory.set("spotted.mine", entry);
     const saved = memory.get("spotted.saved", []);
@@ -366,6 +394,8 @@
       memory.set("spotted.saved", saved.map((item) => (item?.accountId === entry.accountId ? entry : item)));
     }
   }
+  drawMenuRecent();
+  window.addEventListener("storage", (event) => { if (event.key === RECENT_KEY) drawMenuRecent(); });
   /** Calls `change(name)` when another tab looks someone up, or this page comes back with Back. */
   function followPlayer(change) {
     window.addEventListener("storage", (event) => { if (event.key === RECENT_KEY && latest()) change(latest()); });

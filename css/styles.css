@@ -1,33 +1,37 @@
 /* Spotted (spotted.sylent.eu): styles.css
-   Black like sylent.eu, Cheevio and dealium, the Geom font, and the gun sight's gold as the accent.
-   1. Base  2. Top bar and footer  3. Player and numbers  4. Garage  5. Tank cards  6. Small screens */
+   Dark grey, the Geom font, the menu down the left, white for what you do, and the gun sight's gold as the
+   accent. A tank screenshot only on the home page.
+   1. Base  2. Menu and footer  3. Player and numbers  4. Garage  5. Tank cards  6. Small screens */
 
 /* 1. Base ---------------------------------------------------------------------------------------------- */
 :root {
-  --bg: #000;
-  --panel: #070707;
-  --panel-hover: #0d0d0d;
-  --text: #f2f2f2;
-  --text-soft: #a8a8a8;
-  --text-muted: #6b6b6b;
-  --line: #1f1f1f;
-  --line-hover: #4a4a4a;
+  --bg: #141517;
+  --side: #0c0d0e;      /* the menu */
+  --panel: #1b1d1f;
+  --panel-hover: #232528;
+  --text: #f3f4f5;
+  --text-soft: #c3c7cb;
+  --text-muted: #a3a7ac;
+  --line: #26282b;
+  --line-hover: #44484d;
   --accent: #e6b450;   /* the gun sight's gold */
   --green: #5bd08a;   /* just updated */
-  --red: #f5222d;      /* the logo's red: the page you're on, personal rating, and the buttons that do something */
-  --red-rgb: 245, 34, 45;
-  --page: 100rem;      /* the page's width */
+  --brand: #f3f4f5;    /* the buttons that do something, and what's yours */
+  --on-brand: #111;     /* words on it */
+  --page: 88rem;       /* the page's width */
+  --menu: 15rem;       /* the menu's width */
+  --edge: clamp(1.25rem, 3.5vw, 3.5rem);   /* the space beside the page */
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--bg); }
+html { background: var(--bg); scrollbar-gutter: stable; }
 body {
   min-height: 100vh;
   margin: 0;
-  padding: 0 1.25rem;
+  padding: 0 var(--edge) 0 calc(var(--menu) + var(--edge));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   background: var(--bg);
   color: var(--text);
   font-family: "Geom", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -45,137 +49,102 @@ body {
   background: url("../assets/tank-loader.svg") center / contain no-repeat;
 }
 .is-loading::before { display: inline-block; width: 3.2rem; height: 1.6rem; margin: 0 0.5rem 0 0; vertical-align: middle; }
-.section-title { margin: 0; color: var(--text-soft); font-size: 1rem; font-weight: 500; }
+.section-title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
 
 /* 2. The menu (js/nav.js) and the footer -------------------------------------------------------------------
-   A bar across the top: the logo on the left, sylent.eu on the right, the pages in the middle: the
-   finished ones, a thin line, then the ones still being built (dimmed, [WIP]). Where they wouldn't all
-   fit with their names, the unbuilt ones show only their icons (the name comes up on hover). */
-.navbar {
-  width: calc(100% + 2.5rem);
-  margin: 0 -1.25rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(10px);
-}
-.navbar-panel { display: flex; align-items: center; gap: 2rem; padding: 0.6rem 1.75rem; }
-.nav-brand { flex-shrink: 0; display: flex; align-items: center; height: 5.25rem; transition: opacity 0.2s; }
-.nav-brand:hover, .nav-brand:focus-visible { opacity: 0.85; outline: none; }
-.nav-logo { display: block; width: auto; height: 2.6rem; }   /* the wide stencil logo, centred in the bar's height */
-.nav-items {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-width: 0;
-  padding: 0.3rem;
-}
+   Down the left: the logo, the search for another player (Stats, js/app.js), the pages, the players looked
+   up last, and at the bottom the scoreboard and our clan. */
+.navbar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: var(--menu); overflow-y: auto; background: var(--side); scrollbar-width: none; }
+.navbar-panel { display: flex; flex-direction: column; gap: 1.5rem; min-height: 100%; padding: 1.5rem 0.9rem 2.5rem; }
+.nav-brand { flex-shrink: 0; align-self: flex-start; margin-left: 0.6rem; transition: opacity 0.2s; }
+.nav-brand:hover, .nav-brand:focus-visible { opacity: 0.8; outline: none; }
+.nav-logo { display: block; width: auto; height: 1.6rem; }
+.nav-items, .nav-right { display: flex; flex-direction: column; }
+.nav-right { margin-top: auto; }
 .nav-item {
-  position: relative;
   display: flex;
-  flex-shrink: 0;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.6rem 0.85rem;
+  gap: 0.75rem;
+  height: 2.5rem;
+  padding: 0 0.7rem;
   border-radius: 0.6rem;
-  color: var(--text-soft);
-  font-size: 0.95rem;
+  color: var(--text-muted);
+  font-size: 0.92rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   transition: color 0.2s, background 0.2s;
 }
-.nav-icon { flex-shrink: 0; width: 20px; height: 20px; color: var(--text-muted); transition: color 0.2s; }
-a.nav-item:hover, a.nav-item:focus-visible { color: var(--text); outline: none; }
-a.nav-item:hover .nav-icon, a.nav-item:focus-visible .nav-icon { color: var(--red); }
-/* The page you're on: brighter, with a red line under it. */
-.nav-item[aria-current="page"] { color: var(--text); }
-.nav-item[aria-current="page"] .nav-icon { color: var(--red); }
-.nav-line { display: none; }
-.nav-item[aria-current="page"] .nav-line {
-  display: block;
-  position: absolute;
-  left: 0.85rem;
-  right: 0.85rem;
-  bottom: 0.2rem;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--red);
-}
-/* Going to another page, the red line slides from the old page's item to the new one's (js/nav.js). */
-.nav-line { transform-origin: left center; }
-.nav-line.is-sliding { transition: transform 0.4s cubic-bezier(0.3, 0.7, 0.2, 1); }
-.navbar.is-arriving .nav-line { visibility: hidden; }
-}
-.nav-sep { flex-shrink: 0; width: 1px; height: 1.6rem; margin: 0 0.6rem; background: var(--line-hover); }
+.nav-icon { flex-shrink: 0; width: 20px; height: 20px; }
+a.nav-item:hover { color: var(--text); }
+a.nav-item:focus-visible, .nav-recent-player:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.nav-item[aria-current="page"] { background: var(--panel-hover); color: var(--text); }
 /* Not built yet: dimmed, with [WIP] after the name. */
-.nav-item--wip { padding: 0.6rem 0.7rem; color: #575757; font-weight: 400; cursor: default; }
-.nav-item--wip .nav-icon { color: #444; }
-.nav-wip { margin-left: -0.15rem; color: rgba(230, 180, 80, 0.55); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em; }
-/* On the right: Our Clan. */
-.nav-right { display: flex; flex-shrink: 0; align-items: center; gap: 0.3rem; }
-@media (max-width: 2200px) {
-  .nav-item--wip { padding: 0.6rem; }
-  .nav-item--wip :is(.nav-name, .nav-wip) { display: none; }
-}
-@media (max-width: 1000px) {
-  .navbar-panel { gap: 1rem; padding: 0.5rem 1rem; }
-  .nav-brand { height: 4rem; }
-  .nav-logo { height: 2rem; }
-  .nav-items { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .nav-items::-webkit-scrollbar { display: none; }
-  .nav-right .nav-name { display: none; }
+.nav-item--wip { color: #6d7176; font-weight: 400; cursor: default; }
+.nav-wip { color: var(--accent); font-size: 0.66rem; font-weight: 600; }
+.nav-sep { flex-shrink: 0; height: 1px; margin: 0.6rem 0.7rem; background: var(--line); }
+/* The players looked up last, with their WN8 (js/shared.js). The home page has its own, with the heart and the pin. */
+.nav-recent:empty, body:has(.hero) .nav-recent { display: none; }
+.nav-recent-title { margin: 0; padding: 0 0.7rem 0.4rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 500; }
+.nav-recent-player { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.42rem 0.7rem; border-radius: 0.5rem; color: var(--text-soft); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-decoration: none; }
+.nav-recent-player:hover { background: var(--panel); color: var(--text); }
+.nav-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The search in the menu: Enter does it, so no button. */
+.topbar:has(.finder--off), .topbar .finder-button { display: none; }
+@media (max-width: 1000px) { :root { --menu: 13rem; } }
+
+/* Phones: the logo on top, the pages in a bar at the bottom of the screen, icon over name, all within reach. */
+@media (max-width: 760px) {
+  :root { --edge: 1.1rem; }
+  body { padding: 0 var(--edge); }
+  .navbar { position: static; order: -2; width: calc(100% + 2 * var(--edge)); margin: 0 calc(-1 * var(--edge)); overflow: visible; }
+  .navbar-panel { flex-flow: row wrap; align-items: center; gap: 0.9rem 0; min-height: 0; padding: 0.9rem var(--edge); }
+  .nav-brand { align-self: center; margin-left: 0; }
+  .nav-right { flex-direction: row; gap: 0.25rem; margin: 0 -0.6rem 0 auto; }
+  .nav-right .nav-item { padding: 0 0.6rem; }
+  .nav-right .nav-name, .nav-recent { display: none; }
+  .topbar { order: 1; width: 100%; }
+  .nav-items {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 0.4rem 0.3rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--side);
+  }
+  .nav-items .nav-item { flex-direction: column; gap: 0.2rem; height: auto; padding: 0.3rem 0.2rem; font-size: 0.66rem; }
+  .nav-items .nav-item[aria-current="page"] { background: none; }
+  .footer { padding-bottom: 5.5rem; }
+  .site-version { display: none; }   /* (js/version.js) it would sit on the bar */
 }
 
-/* The screenshot behind the page (js/background.js): fixed, darkened, darker still at the edges and
-   bottom, and fading in once loaded. */
-body { background: transparent; }
-.backdrop {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
-  background: #000 center / cover no-repeat;
-  opacity: 0;
-  transition: opacity 0.8s ease;
-}
+/* The screenshot on the home page (js/background.js): on the right, the height of the window; on phones
+   above the words. Fading in once loaded. */
+.backdrop { display: none; border-radius: 1.25rem; background: var(--panel) 42% center / cover no-repeat; opacity: 0; transition: opacity 0.8s ease; }
 .backdrop--in { opacity: 1; }
-.backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.8) 75%),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.7));
+body:has(.hero) .backdrop { display: block; position: fixed; inset: 1.5rem 1.5rem 1.5rem auto; width: calc((100vw - var(--menu)) * 0.45); }
+@media (min-width: 761px) {
+  body:has(.hero) :is(#app, .footer) { width: calc((100vw - var(--menu)) * 0.55 - 2 * var(--edge) - 1.5rem); }
+}
+@media (max-width: 760px) {
+  body:has(.hero) .backdrop { position: static; order: -1; flex: none; width: 100%; height: 13rem; margin-top: 0.75rem; background-position: center; }
 }
 
-/* Above a player or a clan (Stats): the search for another player, on the right. */
-.topbar { width: min(100%, var(--page)); display: flex; justify-content: flex-end; padding-top: 1.25rem; }
-.topbar:has(.finder--off) { display: none; }
-
-.footer { width: min(100%, var(--page)); margin-top: 3rem; padding: 0.5rem 0 1.5rem; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 0.75rem; text-align: center; }
-.footer-note { margin: 0.3rem 0; color: #4a4a4a; font-size: 0.6875rem; }
-/* Footer bar, as on dealium, Cheevio and sylent.eu: two groups of links with "Made by Sylent with ♥"
-   exactly in the middle, my other sites at the ends. */
-.site-footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 1.5rem; padding: 1rem 0 0.75rem; white-space: nowrap; }
-.footer-links { display: flex; align-items: center; gap: 0.95rem; }
-.footer-links--left { justify-content: flex-end; }
-.footer-links--right { justify-content: flex-start; }
-.footer-links a { flex-shrink: 0; position: relative; padding-bottom: 0.35rem; color: #4f4f4f; font-size: 0.8125rem; text-decoration: none; transition: color 0.3s; outline: none; }
-.footer-links a::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.footer-links a:hover, .footer-links a:focus-visible { color: var(--text); }
-.footer-links a:hover::after, .footer-links a:focus-visible::after { transform: scaleX(1); }
-.footer-separator { padding-bottom: 0.35rem; color: #262626; font-size: 0.8125rem; user-select: none; }
-.footer-credit { padding-bottom: 0.35rem; color: #5f5f5f; font-size: 0.8125rem; text-decoration: none; transition: color 0.3s; }
+.footer { width: min(100%, var(--page)); margin-top: 3rem; padding: 0.5rem 0 1.5rem; color: var(--text-muted); font-size: 0.75rem; }
+.footer-note { margin: 0.3rem 0; color: #8a8f95; font-size: 0.6875rem; }
+.footer-note a { color: inherit; }
+/* "Made by Sylent with ♥" and "Report an issue", side by side. */
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; padding: 1rem 0 0.75rem; white-space: nowrap; }
+.footer-credit { color: var(--text-muted); font-size: 0.8125rem; text-decoration: none; transition: color 0.3s; }
 .footer-credit:hover, .footer-credit:focus-visible { color: var(--text); outline: none; text-decoration: underline; text-underline-offset: 0.2em; }
 /* The version (js/version.js): always in the bottom-left corner of the window, never in the way. */
 .site-version { position: fixed; left: 0.5rem; bottom: 0.5rem; z-index: 1000; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(4px); color: #6b6b6b; font-size: 0.6875rem; font-variant-numeric: tabular-nums; line-height: 1.4; pointer-events: none; user-select: none; }
-/* "Report an issue": a pill centred under "Made by Sylent" (the same on every site). */
-.footer-credit { grid-row: 1; grid-column: 2; }   /* in the middle column, whatever else the footer has */
+/* "Report an issue": a pill (the same on every site). */
 .footer-report {
-  grid-row: 2; grid-column: 1 / -1; justify-self: center;
   display: inline-flex; align-items: center; gap: 0.45rem;
-  margin-top: 0.6rem; padding: 0.42rem 0.95rem 0.42rem 0.8rem;
+  padding: 0.42rem 0.95rem 0.42rem 0.8rem;
   border: 1px solid #333; border-radius: 999px; background: rgba(255, 255, 255, 0.03);
   color: #c4c4c4; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap;
   transition: color 0.25s, border-color 0.25s, background 0.25s;
@@ -207,17 +176,25 @@ body { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .footer-report::after, .footer-report-icon { animation: none; }
 }
-@media (max-width: 760px) {
-  .site-footer { column-gap: 0.9rem; }
-  .footer-links { gap: 0.8rem; }
-  .footer-links a, .footer-credit { font-size: 0.6875rem; }
-  .footer-separator { display: none; }
-}
-
 /* 3. Player and numbers ------------------------------------------------------------------------------- */
-.player { margin-top: 2rem; }
-.player-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.player-name { margin: 0; font-size: 2rem; font-weight: 600; overflow-wrap: anywhere; }
+/* The name and what's known about them on the left, what you can do with it on the right. */
+.player { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem 1.5rem; margin-top: 2.5rem; }
+.player-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; }
+.player-name { margin: 0; font-size: 2.4rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; overflow-wrap: anywhere; }
+.player .player-name { flex-basis: 100%; font-size: 2.75rem; }
+.player :is(.player-title, .player-meta, .clan-motto) { grid-column: 1; margin: 0; }
+.player .player-links { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; gap: 0.5rem; max-width: 27rem; margin: 0; }
+.player-links .player-action { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.4rem; padding: 0 0.95rem; border-radius: 0.6rem; background: var(--panel-hover); color: var(--text); font-size: 0.875rem; font-weight: 500; }
+.player-links .player-action:hover { background: #2f3236; }
+.player-links .player-action:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.player-links .copy-link--copied, .player-links .copy-link--copied:hover { color: var(--green); }
+.player-links .player-action--wrapped, .player-links .player-action--wrapped:hover { background: var(--brand); color: var(--on-brand); }
+.player-links .refresh { flex-basis: 100%; justify-content: flex-end; }
+/* Beside the name the pills are just words. */
+.player-title :is(.pill, .score-badge) { padding: 0; border: 0; background: none; color: var(--text-muted); font-size: 0.9rem; font-weight: 400; letter-spacing: 0; }
+.player-title .score-rank { font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.player-title a.score-badge:hover, .player-title a.score-badge:focus-visible { background: none; text-decoration: underline; }
+.player-title .clan-tag { font-size: 0.95rem; }
 .pill {
   padding: 0.15rem 0.6rem;
   border: 1px solid var(--line-hover);
@@ -227,11 +204,18 @@ body { background: transparent; }
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.pill--rating { border-color: rgba(245, 34, 45, 0.5); background: rgba(245, 34, 45, 0.1); color: var(--red); cursor: help; font-variant-numeric: tabular-nums; }
-.player-meta { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
+.pill--rating { cursor: help; font-variant-numeric: tabular-nums; }
+.player-meta { margin: 0.4rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1.75rem; }
-.stats--player { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* A player's: the first four numbers big, the other six in a line under them. */
+.stats--player { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0; margin-top: 2.5rem; border-bottom: 1px solid var(--line); }
+.stats--player .stat { grid-column: span 2; padding: 1.1rem 0.5rem 1.1rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.stats--player .stat-value { font-size: 1.15rem; }
+.stats--player .stat:nth-child(-n+4) { grid-column: span 3; padding: 0 0.5rem 2rem 0; border-top: 0; }
+.stats--player .stat:nth-child(-n+4) .stat-value { font-size: clamp(2.2rem, 3.9vw, 3.5rem); letter-spacing: -0.04em; line-height: 1.05; white-space: nowrap; }
+.stats--player .stat:nth-child(-n+4) .trend { font-size: 0.3em; vertical-align: 1em; }
+
 .stat {
   display: flex;
   flex-direction: column;
@@ -251,11 +235,18 @@ body { background: transparent; }
 
 /* 4. Garage ---------------------------------------------------------------------------------------------- */
 .garage { margin-top: 2.5rem; }
-.garage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.garage-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .garage-count { color: var(--text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.garage-controls { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 0.5rem; margin-bottom: 1rem; }
+.garage-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.garage-controls .input { width: auto; }
+.garage-controls > .input[type="search"] { flex: 0 1 14rem; min-width: 0; }
+.type-tabs { display: flex; flex: 1 1 calc(100% - 15rem); gap: 0.25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.type-tab { min-height: 2.5rem; padding: 0 0.75rem; border: 0; border-radius: 0.5rem; background: none; color: var(--text-muted); font: inherit; font-size: 0.85rem; white-space: nowrap; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.type-tab:hover { color: var(--text); }
+.type-tab:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.type-tab[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
 /* The sort and its direction (↓ highest first, ↑ lowest first) side by side. */
-.garage-sort { display: flex; gap: 0.35rem; min-width: 0; }
+.garage-sort { display: flex; gap: 0.35rem; min-width: 0; margin-left: auto; }
 .garage-sort select { flex: 1; min-width: 0; }
 .input.garage-flip { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; color: var(--text-soft); font-size: 1rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
 .input.garage-flip:hover, .input.garage-flip:focus-visible { border-color: var(--accent); color: var(--accent); }
@@ -282,53 +273,81 @@ body { background: transparent; }
 .input:focus-visible { border-color: var(--line-hover); outline: none; }
 select.input { cursor: pointer; }
 
-/* 5. Tank cards ----------------------------------------------------------------------------------------- */
-.tank-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.empty { grid-column: 1 / -1; padding: 2rem 0; color: var(--text-muted); text-align: center; }
-.tank {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 0.9rem;
-  padding: 0.7rem 0.9rem 0.7rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 0.6rem;
-  background: var(--panel);
-  transition: border-color 0.2s, background 0.2s;
+/* 5. The tanks: a list --------------------------------------------------------------------------------- */
+.tank-list { margin: 0; padding: 0; list-style: none; }
+.empty { padding: 2rem 0; color: var(--text-muted); text-align: center; }
+.garage { --cols: 4.75rem minmax(0, 1fr) 2.5rem 4rem 10.5rem 4rem 4rem 4.25rem 8rem; }
+.tank-columns, .tank { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 0.9rem; border-bottom: 1px solid var(--line); }
+.tank-columns { position: sticky; z-index: 2; top: 0; height: 2.75rem; background: var(--bg); color: var(--text-muted); font-size: 0.8rem; }
+.tank-columns .tank-col--name { grid-column: 1 / span 2; }
+.tank-col { text-align: right; }
+.tank-col--name, .tank-col--tier { text-align: left; }
+.tank-columns .tank-col--winrate { padding-left: 1rem; text-align: left; }
+.tank { min-height: 4rem; cursor: pointer; transition: background 0.2s; }
+.tank:hover, .tank--open { background: #191b1d; }
+/* A row opens on a click (or Enter): more numbers, and links to the tank on the other pages. */
+.tank:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.tank-art { grid-row: 1 / span 2; height: 3rem; }
+.tank-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tank-body, .tank-numbers { display: contents; }
+.tank-name { grid-column: 2; grid-row: 1; align-self: end; margin: 0; overflow: hidden; font-size: 0.95rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tank--premium .tank-name { color: var(--accent); }
+.tank-info { grid-column: 2; grid-row: 2; align-self: start; margin: 0.1rem 0 0; overflow: hidden; color: var(--text-muted); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
+.tank-info-tier { display: none; }
+.tank-numbers > div { grid-row: 1 / span 2; text-align: right; }
+.tank-numbers > .tank-col--tier { grid-column: 3; text-align: left; }
+.tank-numbers > .tank-col--battles { grid-column: 4; }
+.tank-numbers > .tank-col--winrate { grid-column: 5; display: flex; align-items: center; justify-content: flex-end; gap: 0.7rem; padding-left: 1rem; }
+.tank-numbers > .tank-col--wn8 { grid-column: 6; }
+.tank-numbers > .tank-col--wnx { grid-column: 7; }
+.tank-numbers > .tank-col--damage { grid-column: 8; }
+/* The win rate as a line, filled that far. */
+.tank-numbers > .tank-col--winrate::before { content: ""; flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--colour) calc(var(--share) * 100%), #34373b 0); }
+/* The numbers' names are in the list's head: here only for screen readers. */
+.tank-numbers dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tank-numbers dd { margin: 0; font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tank .trend { margin-left: 0.15em; font-size: 0.6em; vertical-align: 0.25em; }
+.tank-more { grid-column: 2 / -1; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; padding: 0.35rem 0 1.1rem; cursor: auto; }
+.tank-extra { display: flex; flex-wrap: wrap; gap: 0.6rem 1.75rem; margin: 0; }
+.tank-extra dt { color: var(--text-muted); font-size: 0.75rem; }
+.tank-extra dd { margin: 0.1rem 0 0; font-size: 0.92rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tank-extra > :is(.tank-extra--phone, .tank-extra--narrow) { display: none; }
+@media (max-width: 1250px) {
+  .garage { --cols: 4.75rem minmax(0, 1fr) 2.25rem 3.5rem 4.5rem 3.5rem 4rem 2.5rem; }
+  .tank-numbers > .tank-col--winrate, .tank-columns .tank-col--winrate { padding-left: 0; text-align: right; }
+  .tank-numbers > .tank-col--winrate::before, .tank-col--wnx, .tank .badge { display: none; }
+  .tank-numbers > .tank-col--damage { grid-column: 7; }
+  .tank-extra > .tank-extra--narrow { display: block; }
+  /* Opened: the badge has room under the picture. */
+  .tank--open .tank-badges { flex-wrap: wrap; grid-column: 1; grid-row: 3; align-self: start; justify-content: center; gap: 0.4rem; padding-top: 0.6rem; }
+  .tank--open .badge { display: inline; }
+  /* The buttons go under the name, so a long one keeps its line. */
+  .player { grid-template-columns: minmax(0, 1fr); }
+  .player .player-links { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; margin-top: 0.6rem; }
+  .player-links .refresh { flex-basis: auto; }
 }
-.tank:hover { border-color: var(--line-hover); background: var(--panel-hover); }
-/* A card opens on a click (or Enter): more numbers, and links to the tank on the other pages. */
-.tank { cursor: pointer; }
-.tank:focus-visible { border-color: var(--accent); outline: none; }
-.tank--open { border-color: var(--line-hover); background: var(--panel-hover); }
-.tank-more { display: grid; gap: 0.55rem; margin-top: 0.35rem; padding-top: 0.55rem; border-top: 1px solid var(--line); cursor: auto; }
+@media (max-width: 760px) {
+  .garage { --cols: 4.25rem minmax(0, 1fr) 4rem 3.4rem; }
+  .tank-columns, .tank-numbers > :is(.tank-col--tier, .tank-col--battles, .tank-col--damage) { display: none; }
+  .tank-columns, .tank { column-gap: 0.6rem; }
+  .tank-list { border-top: 1px solid var(--line); }
+  .tank-numbers > .tank-col--winrate { grid-column: 3; }
+  .tank-numbers > .tank-col--wn8 { grid-column: 4; }
+  .tank:not(.tank--open) .tank-badges { display: none; }
+  .tank-info-tier { display: inline; }
+  .tank-extra > .tank-extra--phone { display: block; }
+}
 .tank-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
 .tank-link { padding: 0.15rem 0.6rem; border: 1px solid var(--line-hover); border-radius: 999px; color: var(--text-soft); font-size: 0.72rem; text-decoration: none; transition: border-color 0.2s, color 0.2s; }
 .tank-link:hover, .tank-link:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
 /* The part of a tank's name that matches "Find a tank". */
 .find-match { border-radius: 0.15rem; background: rgba(230, 180, 80, 0.25); color: inherit; }
-.tank--premium { border-color: rgba(230, 180, 80, 0.3); }
-.tank-art {
-  position: relative;
-  align-self: start;
-  aspect-ratio: 160 / 100;
-  border-radius: 0.4rem;
-  background: radial-gradient(ellipse at 50% 70%, #1a1a1a, #0a0a0a 70%);
-}
-.tank-image { display: block; width: 100%; height: 100%; object-fit: contain; }
-.tank-tier {
-  position: absolute;
-  left: 0.3rem;
-  top: 0.25rem;
-  color: var(--text-soft);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-.tank-body { display: grid; gap: 0.3rem; min-width: 0; align-content: start; }
-.tank-name { margin: 0; overflow: hidden; font-size: 0.95rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.tank--premium .tank-name { color: var(--accent); }
-.tank-info { margin: 0; color: var(--text-muted); font-size: 0.72rem; }
-.tank-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 1.25rem; }
+.tank-badges { grid-column: -2; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+/* In the list they're quiet: no boxes, no shine. */
+.tank .badge { padding: 0; border: 0; background: none; box-shadow: none; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-shadow: none; }
+.tank .badge::after { display: none; }
+.tank .mark { background: #34373b; }
+.tank .mark--on { background: var(--accent); box-shadow: none; animation: none; }
 .badge { padding: 0.1rem 0.5rem; border: 1px solid; border-radius: 999px; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
 .badge--ace { position: relative; overflow: hidden; border-color: rgba(230, 180, 80, 0.7); background: rgba(230, 180, 80, 0.16); color: #ffd27a; box-shadow: 0 0 0.6rem rgba(230, 180, 80, 0.35); text-shadow: 0 0 0.4rem rgba(255, 210, 122, 0.6); }
 /* Ace Tanker shines: a streak of light crosses it every few seconds. */
@@ -357,41 +376,39 @@ select.input { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .badge--ace::after, .mark--on { animation: none; }
 }
-.tank-numbers { display: grid; grid-template-columns: repeat(5, auto); gap: 0.05rem 0.6rem; justify-content: start; margin: 0.15rem 0 0; }
-.tank-numbers dt { grid-row: 1; color: var(--text-muted); font-size: 0.62rem; }
-.tank-numbers dd { grid-row: 2; margin: 0; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tank-numbers .trend { margin-left: 0.15em; font-size: 0.6em; vertical-align: 0.25em; }
-
 /* 6. Small screens -------------------------------------------------------------------------------------- */
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .garage-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .garage-controls .input[type="search"], .garage-sort { grid-column: 1 / -1; }
-}
-@media (max-width: 420px) {
-  body { padding-right: 0.9rem; padding-left: 0.9rem; }
-  .navbar { width: calc(100% + 1.8rem); margin: 0 -0.9rem; }
-  .tank { grid-template-columns: 5.5rem minmax(0, 1fr); }
-  .player-name { font-size: 1.6rem; }
+  .stats--player { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 2rem; }
+  .stats--player .stat { padding-block: 0.8rem; }
+  .stats--player .stat:nth-child(-n+4) { padding-bottom: 1.4rem; }
+  .stats--player .stat:nth-child(-n+4) .stat-value { font-size: 2.4rem; }
+  .player { grid-template-columns: minmax(0, 1fr); margin-top: 1.5rem; }
+  .player .player-name { font-size: 2.1rem; }
+  .player .player-links { grid-column: 1; grid-row: auto; justify-content: flex-start; margin-top: 0.6rem; }
+  .player-links .player-action { padding: 0 0.8rem; font-size: 0.82rem; }
+  .player-links .refresh { justify-content: flex-start; }
+  .garage-controls .input, .garage-controls > .input[type="search"] { flex: 1 1 8rem; min-width: 0; }
+  .type-tabs, .garage-sort { flex: 1 1 100%; }
+  .garage-controls .input.garage-flip { flex: 0 0 2.5rem; }
 }
 
 /* 7. Home page and finding a player --------------------------------------------------------------------- */
-.hero { display: flex; flex-direction: column; align-items: center; max-width: 36rem; margin: 3rem auto 0; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
-.hero-heading { margin: 0; font-size: 2rem; font-weight: 600; }
-.hero-tagline { max-width: 32rem; margin: 1rem 0 2rem; color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; }
-.hero-tagline-lead { display: block; margin-bottom: 0.35rem; color: var(--text); font-size: 1.15rem; font-weight: 600; }
+.hero { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: calc(100vh - 11rem); padding-top: 2.5rem; }
+.hero-heading { margin: 0; font-size: clamp(2.5rem, 4.3vw, 4rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
+.hero-tagline { max-width: 32rem; margin: 1.1rem 0 1.6rem; color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; }
 .hero-note { margin: 1.25rem 0 0; color: var(--text-muted); font-size: 0.8rem; }
 .hero-note--warn { color: #ff6b6b; }
 /* Players on the home page: "My profile" (the heart), then saved ones (the pin), then recent ones, as on
-   Cheevio. Heart and pin are outlined when off, filled in when on: red for the heart, gold for the pin. */
-.recent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 1.5rem; }
+   Cheevio. Heart and pin are outlined when off, filled in when on: white for the heart, gold for the pin. */
+.recent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1.5rem; }
 .recent:empty { display: none; }
 .recent-label { flex-basis: 100%; margin-top: 0.4rem; color: var(--text-muted); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; }
 .again-row { display: inline-flex; align-items: center; gap: 0.15rem; }
-.again-row--mine { flex-basis: 100%; justify-content: center; }
-.again-row--mine .recent-player { border-color: rgba(196, 0, 20, 0.6); }
+.again-row--mine { flex-basis: 100%; }
+.again-row--mine .recent-player { border-color: var(--text-muted); }
 .again-row--saved .recent-player { border-color: rgba(230, 180, 80, 0.4); }
-.again-mine { margin-left: 0.5rem; color: #c40014; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.again-mine { margin-left: 0.5rem; color: var(--brand); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .again-pin {
   padding: 0.25rem 0.35rem;
   border: 0;
@@ -405,7 +422,7 @@ select.input { cursor: pointer; }
 .again-pin svg { display: block; }
 .again-pin--pin:hover { transform: rotate(-12deg); }
 .again-pin--heart:hover { transform: scale(1.15); }
-.again-pin--heart:hover, .again-pin--heart:focus-visible, .again-pin--heart.is-on { color: #c40014; outline: none; }
+.again-pin--heart:hover, .again-pin--heart:focus-visible, .again-pin--heart.is-on { color: var(--brand); outline: none; }
 .again-pin--pin:hover, .again-pin--pin:focus-visible, .again-pin--pin.is-on { color: var(--accent); outline: none; }
 .again-pin.is-on .again-pin-fill { fill: currentColor; }
 .again-pin.is-full { opacity: 0.35; cursor: not-allowed; }
@@ -424,19 +441,18 @@ select.input { cursor: pointer; }
 
 .finder { display: flex; gap: 0.5rem; }
 .finder-box { position: relative; flex: 1; min-width: 0; }
-.finder--big { width: 100%; text-align: left; }
-.finder--big .input { min-height: 3rem; padding: 0.8rem 1.1rem; font-size: 0.95rem; }
+.finder--big { width: min(100%, 34rem); }
+.finder--big :is(.input, .finder-button) { border-radius: 0.7rem; }
+.finder--big .input { border-color: var(--line-hover); min-height: 3rem; padding: 0.8rem 1.1rem; font-size: 0.95rem; }
 .finder--big .finder-button { padding: 0.8rem 1.3rem; font-size: 0.9rem; }
-.finder--small { width: min(100%, 22rem); }
-.finder--small .input, .finder--small .finder-button { min-height: 2.1rem; padding: 0.35rem 0.7rem; font-size: 0.8rem; }
 .finder--off { display: none; }
 .finder-button {
   min-height: 2.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid rgba(var(--red-rgb), 0.55);
+  border: 1px solid var(--brand);
   border-radius: 0.5rem;
-  background: rgba(var(--red-rgb), 0.12);
-  color: var(--red);
+  background: var(--brand);
+  color: var(--on-brand);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -444,7 +460,8 @@ select.input { cursor: pointer; }
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
 }
-.finder-button:hover, .finder-button:focus-visible { border-color: var(--red); background: rgba(var(--red-rgb), 0.22); outline: none; }
+.finder-button:hover { background: #fff; }
+.finder-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .finder-list {
   position: absolute;
   z-index: 10;
@@ -461,7 +478,19 @@ select.input { cursor: pointer; }
 }
 .finder-option { padding: 0.45rem 0.6rem; border-radius: 0.35rem; font-size: 0.85rem; cursor: pointer; }
 .finder-option:hover, .finder-option[aria-selected="true"] { background: var(--panel-hover); color: var(--accent); }
-.hero-clan { display: inline-block; margin-top: 1.25rem; color: var(--text-soft); font-size: 0.875rem; text-decoration: none; }
+/* The scoreboard's first five. */
+.home-board { width: min(100%, 34rem); margin-top: 2.5rem; }
+.home-board-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 0.6rem; }
+.home-board-title { margin: 0; font-size: 1rem; font-weight: 600; }
+.home-board-list { margin: 0; padding: 0; list-style: none; }
+.home-board-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto 5.25rem; gap: 0.75rem; padding: 0.7rem 0; border-top: 1px solid var(--line); color: var(--text); font-size: 0.92rem; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; }
+.home-board-row:hover .home-board-name { text-decoration: underline; }
+.home-board-row:focus-visible { outline: 2px solid var(--text); }
+.home-board-name { overflow: hidden; text-overflow: ellipsis; }
+.home-board-pos, .home-board-wn8 { color: var(--text-muted); }
+.home-board-wn8 { font-size: 0.85rem; }
+.home-board-score { font-weight: 600; text-align: right; }
+.hero-clan { color: var(--text-soft); font-size: 0.85rem; text-decoration: none; }
 .hero-clan:hover, .hero-clan:focus-visible { color: var(--accent); outline: none; }
 
 /* 8. Clans: the tag by a player's name, and a clan's page ---------------------------------------------- */
@@ -502,19 +531,19 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   .stats--clan { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .finder--small .finder-box { flex: 1; }
-  .finder--big { flex-direction: column; }
+  .hero { min-height: 0; padding-top: 1.75rem; }
+  .site-updating { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   .stats--clan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .members-search { max-width: none; }
 }
 
 /* 10. Spin (spin/index.html, js/spin.js) ----------------------------------------------------------------
    Whose garage on top; then the filters on the left and the wheel, its legend and what it landed on. */
-.spin-head { margin-top: 2.5rem; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
-.spin-title { margin: 0; font-size: 2.2rem; font-weight: 600; }
-.spin-lead { margin: 0.5rem 0 0; color: var(--text-soft); }
-.spin-player { width: min(100%, 30rem); margin: 1.5rem auto 0; }
-.spin-status { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.85rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.spin-head { margin-top: 2.5rem; }
+.spin-title { margin: 0; font-size: clamp(2.1rem, 3.5vw, 2.75rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+.spin-lead { margin: 0.75rem 0 0; color: var(--text-muted); }
+.spin-player { width: min(100%, 30rem); margin: 1.5rem 0 0; }
+.spin-status { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .spin-body { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: 2rem; align-items: start; margin-top: 2rem; }
 .spin-body[hidden] { display: none; }
 
@@ -524,7 +553,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   padding: 1.25rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: rgba(7, 7, 7, 0.88);
+  background: var(--panel);
   transition: opacity 0.2s;
 }
 .spin-filters--locked { opacity: 0.5; pointer-events: none; }
@@ -622,10 +651,10 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .spin-platoon-table tbody th { font-weight: 600; }
 /* Under the wheel: the sound switch and the keys. */
 .spin-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; }
-.spin-sound { padding: 0.3rem 0.75rem; border: 1px solid var(--line-hover); border-radius: 999px; background: rgba(7, 7, 7, 0.85); color: var(--text-muted); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.spin-sound { padding: 0.3rem 0.75rem; border: 1px solid var(--line-hover); border-radius: 999px; background: var(--panel); color: var(--text-muted); font: inherit; font-size: 0.78rem; cursor: pointer; }
 .spin-sound[aria-pressed="true"] { border-color: rgba(230, 180, 80, 0.6); color: var(--accent); }
 .spin-sound:hover, .spin-sound:focus-visible { color: var(--text); outline: none; }
-.spin-keys { margin: 0; color: var(--text-muted); font-size: 0.75rem; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.spin-keys { margin: 0; color: var(--text-muted); font-size: 0.75rem; }
 .spin-keys kbd { padding: 0.05rem 0.35rem; border: 1px solid var(--line-hover); border-radius: 0.25rem; background: #111; color: var(--text-soft); font: inherit; font-size: 0.7rem; }
 .wheel--hard .wheel-pointer { background: #d9534f; }
 .wheel--hard .wheel-spin { border-color: #d9534f; color: #ff7b75; }
@@ -638,7 +667,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .spin-goal--marks .spin-goal-rank { color: var(--accent); }
 .spin-goal-line { color: var(--text-soft); }
 .spin-goal-line strong { color: var(--text); }
-.wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--text-soft); font-size: 0.8rem; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--text-soft); font-size: 0.8rem; }
 .wheel-legend li::before { content: ""; display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.4rem; border-radius: 0.2rem; background: var(--chip); vertical-align: -0.05rem; }
 
 .spin-result { width: min(100%, 40rem); }
@@ -649,7 +678,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   padding: 1.25rem;
   border: 1px solid rgba(230, 180, 80, 0.45);
   border-radius: 0.9rem;
-  background: rgba(7, 7, 7, 0.92);
+  background: var(--panel);
   box-shadow: 0 0 2.5rem rgba(230, 180, 80, 0.12);
   animation: spin-card-in 0.35s ease-out;
 }
@@ -667,7 +696,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .spin-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
 .spin-skip { padding: 0.5rem 0.9rem; border: 1px solid var(--line-hover); border-radius: 0.5rem; background: transparent; color: var(--text-soft); font: inherit; font-size: 0.85rem; cursor: pointer; }
 .spin-skip:hover, .spin-skip:focus-visible { border-color: var(--text-muted); color: var(--text); outline: none; }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .spin-body { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
@@ -685,7 +714,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   border: 1px solid rgba(230, 180, 80, 0.45);
   border-left: 4px solid var(--chip);
   border-radius: 0.6rem;
-  background: rgba(7, 7, 7, 0.9);
+  background: var(--panel);
   box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
 }
 .wheel-readout[hidden] { display: none; }
@@ -811,17 +840,17 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 }
 
 /* 12. The newer subpages, shared (js/shared.js): the title, the search box, notes, buttons --------------- */
-.page-head { margin-top: 2.5rem; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
-.page-title { margin: 0; font-size: 2.2rem; font-weight: 600; }
-.page-lead { margin: 0.5rem 0 0; color: var(--text-soft); }
-.page-finder { width: min(100%, 30rem); margin: 1.5rem auto 0; }
-.page-status { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.85rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.page-head { margin-top: 2.5rem; }
+.page-title { margin: 0; font-size: clamp(2.1rem, 3.5vw, 2.75rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+.page-lead { margin: 0.75rem 0 0; color: var(--text-muted); }
+.page-finder { width: min(100%, 30rem); margin: 1.5rem 0 0; }
+.page-status { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .page-status:empty { display: none; }
-.page-note { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.8rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
-.page-button { padding: 0.5rem 0.9rem; border: 1px solid var(--line-hover); border-radius: 0.5rem; background: rgba(7, 7, 7, 0.85); color: var(--text-soft); font: inherit; font-size: 0.85rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+.page-note { margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.8rem; }
+.page-button { padding: 0.5rem 0.9rem; border: 1px solid var(--line-hover); border-radius: 0.5rem; background: var(--panel); color: var(--text-soft); font: inherit; font-size: 0.85rem; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
 .page-button:hover, .page-button:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
-.page .section-title { margin-bottom: 0.75rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
-.page .player-name { margin-top: 2rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.page .section-title { margin-bottom: 0.75rem; }
+.page .player-name { margin-top: 2rem; }
 .page .stats { margin-top: 1rem; }
 
 /* 13. Compare (compare/index.html, js/compare.js) ---------------------------------------------------------
@@ -832,15 +861,15 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .compare-top, .compare-score, .compare-table, .compare-actions { max-width: 56rem; margin-right: auto; margin-left: auto; }
 .compare--loading { opacity: 0.5; }
 .compare-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; }
-.compare-player { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.7rem; min-width: 0; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.compare-player { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.7rem; min-width: 0; }
 .compare-player--a { justify-content: flex-end; text-align: right; }
 .compare-name { color: var(--text); font-size: 1.7rem; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .compare-name:hover, .compare-name:focus-visible { color: var(--accent); outline: none; }
 .compare-clan { color: var(--text-soft); font-size: 0.95rem; }
 .compare-wn8 { font-size: 0.9rem; font-weight: 600; }
-.compare-score { margin-top: 0.75rem; margin-bottom: 1.25rem; color: var(--text-soft); text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.compare-score { margin-top: 0.75rem; margin-bottom: 1.25rem; color: var(--text-soft); text-align: center; }
 .compare-score strong { color: var(--accent); }
-.compare-table { overflow: hidden; border: 1px solid var(--line); border-radius: 0.75rem; background: rgba(7, 7, 7, 0.9); }
+.compare-table { overflow: hidden; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--panel); }
 .compare-row { display: grid; grid-template-columns: minmax(0, 1fr) 10rem minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); }
 .compare-row:last-child { border-bottom: 0; }
 .compare-label { color: var(--text-muted); font-size: 0.8rem; text-align: center; }
@@ -863,10 +892,9 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .compare-more { display: block; margin: 0.75rem auto 0; }
 
 /* 14. Marks (marks/index.html, js/marks.js) --------------------------------------------------------------- */
-.marks-page, .miles { width: min(100%, 72rem); margin: 0 auto; }
 .marks-section, .miles-section { margin-top: 2.25rem; }
 .marks-bets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.marks-bet { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 0.6rem; background: rgba(7, 7, 7, 0.9); }
+.marks-bet { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); }
 .marks-bet-image { width: 100%; aspect-ratio: 160 / 100; object-fit: contain; }
 .marks-bet-info { display: grid; gap: 0.3rem; min-width: 0; }
 .marks-bet-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -876,22 +904,22 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .marks-controls .input { width: auto; }
 .marks-tiers { display: grid; gap: 1.25rem; }
 .marks-tier { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 1rem; }
-.marks-tier-label { display: grid; align-content: start; gap: 0.2rem; padding-top: 0.4rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.marks-tier-label { display: grid; align-content: start; gap: 0.2rem; padding-top: 0.4rem; }
 .marks-tier-roman { font-size: 1.6rem; font-weight: 700; }
 .marks-tier-count { color: var(--text-muted); font-size: 0.68rem; }
 .marks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.marks-tank { display: grid; justify-items: center; gap: 0.3rem; padding: 0.5rem 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 0.6rem; background: rgba(7, 7, 7, 0.9); cursor: default; }
-.marks-tank--3 { border-color: rgba(230, 180, 80, 0.55); background: linear-gradient(to bottom, rgba(230, 180, 80, 0.12), rgba(7, 7, 7, 0.92) 70%); }
+.marks-tank { display: grid; justify-items: center; gap: 0.3rem; padding: 0.5rem 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); cursor: default; }
+.marks-tank--3 { border-color: rgba(230, 180, 80, 0.55); background: linear-gradient(to bottom, rgba(230, 180, 80, 0.12), var(--panel) 70%); }
 .marks-tank--0 .marks-tank-image { opacity: 0.45; filter: grayscale(0.6); }
 .marks-tank-image { width: 100%; aspect-ratio: 160 / 100; object-fit: contain; }
 .marks-tank-name { max-width: 100%; overflow: hidden; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .marks-tank--premium .marks-tank-name { color: var(--accent); }
 /* The tank opened from the Stats page (?tank=). */
-.marks-tank--picked { border-color: var(--red); box-shadow: 0 0 0 1px var(--red), 0 0 1rem rgba(245, 34, 45, 0.35); }
+.marks-tank--picked { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 
 /* 15. Milestones (milestones/index.html, js/milestones.js) ------------------------------------------------- */
 .miles-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.miles-card { display: grid; gap: 0.55rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: rgba(7, 7, 7, 0.9); }
+.miles-card { display: grid; gap: 0.55rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); }
 .miles-card--new { border-color: rgba(230, 180, 80, 0.6); box-shadow: 0 0 1.2rem rgba(230, 180, 80, 0.15); }
 .miles-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; }
 .miles-label { color: var(--text-muted); font-size: 0.8rem; }
@@ -902,7 +930,7 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .miles-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; color: var(--text-soft); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .miles-left { color: var(--text-muted); }
 .miles-tanks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.miles-tank { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.7rem; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 0.6rem; background: rgba(7, 7, 7, 0.9); }
+.miles-tank { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.7rem; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); }
 .miles-tank-image { width: 100%; aspect-ratio: 160 / 100; object-fit: contain; }
 .miles-tank-info { display: grid; gap: 0.15rem; min-width: 0; }
 .miles-tank-name { overflow: hidden; font-size: 0.88rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -912,14 +940,14 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .miles-medal-group { margin-bottom: 1.25rem; }
 .miles-medal-title { margin: 0 0 0.5rem; color: var(--text-muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .miles-medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.miles-medal { display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.6rem 0.5rem; border: 1px solid var(--line); border-radius: 0.6rem; background: rgba(7, 7, 7, 0.9); text-align: center; cursor: help; }
+.miles-medal { display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.6rem 0.5rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); text-align: center; cursor: help; }
 .miles-medal-image { width: 4.5rem; height: 4.5rem; object-fit: contain; }
 .miles-medal-name { font-size: 0.75rem; font-weight: 600; line-height: 1.25; }
 .miles-medal-count { color: var(--accent); font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 760px) {
   .compare-finders, .compare-top { grid-template-columns: minmax(0, 1fr); text-align: center; }
-  .compare-player--a { justify-content: center; text-align: center; }
+  .compare-player { justify-content: center; text-align: center; }
   .compare-row { grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr); }
   .compare-cell { padding: 0 0.5rem; }
   .marks-tier { grid-template-columns: minmax(0, 1fr); }
@@ -945,13 +973,13 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
   transition: color 0.2s;
 }
 .refresh-button:hover, .refresh-button:focus-visible { color: var(--text); outline: none; }
-.refresh-button:disabled { opacity: 0.45; cursor: default; color: var(--text-muted); }
+.refresh-button:disabled { opacity: 0.75; cursor: default; color: var(--text-muted); }
 .player-meta .refresh, .spin-status .refresh, .page-status .refresh { font-size: inherit; }
 /* A player's name with "Copy link" and the freshness beside it (Marks, Milestones). */
-.page-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 2rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+.page-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 2rem; }
 .page .page-who .player-name { margin-top: 0; }
 .page-who .player-action { font-size: 0.8125rem; }
-.compare-fresh { margin: -0.75rem 0 1rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.compare-fresh { margin: -0.75rem 0 1rem; text-align: center; }
 /* The links under a player's name on Stats, as on Cheevio: "Wargaming profile ↗ · ★ Wrapped ·
    🔗 Copy link · 🕒 Updated 3 minutes ago ↻ Refresh", small and grey, white on hover. */
 .player-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; margin: 0.4rem 0 0; font-size: 0.8125rem; }
@@ -1040,8 +1068,8 @@ a.score-badge:hover, a.score-badge:focus-visible { border-color: var(--rank-colo
 .score-value { color: var(--text); font-weight: 600; }
 
 /* The scoreboard (?board), as on Cheevio: a trophy for the top 3, their rows in the medal's colour. */
-.board-intro { margin: 1rem 0 1.5rem; }
-.board-title { margin: 0 0 0.5rem; font-size: 1.75rem; font-weight: 600; }
+.board-intro { margin: 2.5rem 0 1.75rem; }
+.board-title { margin: 0 0 0.75rem; font-size: clamp(2.1rem, 3.5vw, 2.75rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
 .board-about { margin: 0; max-width: 46rem; color: var(--text-muted); font-size: 0.875rem; line-height: 1.5; }
 .board-about a { color: var(--text-soft); }
 .board-discord { color: var(--text-soft); font-weight: 500; }
@@ -1066,7 +1094,7 @@ a.score-badge:hover, a.score-badge:focus-visible { border-color: var(--rank-colo
   transition: border-color 0.2s, background 0.2s;
 }
 .board-row:hover, .board-row:focus-visible { border-color: var(--line-hover); background: var(--panel-hover); outline: none; }
-.board-row--you { border-color: rgba(196, 0, 20, 0.6); }
+.board-row--you { border-color: var(--text-muted); }
 .board-pos { color: var(--text-muted); font-size: 0.95rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .board-row--1 { --medal: #f5c542; --medal-rgb: 245, 197, 66; }
 .board-row--2 { --medal: #c9d1d9; --medal-rgb: 201, 209, 217; }
@@ -1095,7 +1123,7 @@ a.score-badge:hover, a.score-badge:focus-visible { border-color: var(--rank-colo
 .board-who { display: grid; gap: 0.1rem; min-width: 0; }
 .board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
 .board-clan { color: var(--text-muted); font-size: 0.85em; font-weight: 600; }
-.board-you { margin-left: 0.5rem; color: #c40014; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.board-you { margin-left: 0.5rem; color: var(--brand); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .board-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: 0.72rem; }
 .board-score { color: var(--rank-colour); font-size: 1.05rem; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
