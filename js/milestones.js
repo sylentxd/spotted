@@ -2,14 +2,14 @@
    The round numbers a player is heading for (battles, wins, damage, kills, spots, XP): the last one
    passed, the next, how far, and about how many battles that is at their pace. New ones passed since the
    last visit (in this browser) are marked. Then the tanks closest to their next battle count, and the
-   player's medals (the epic ones first). The player is the one looked up last on Spotted (and follows
-   a new one); ?player=Name picks someone else. */
+   player's medals (the epic ones first). The player is the one looked up last on Spotted;
+   ?player=Name picks someone else. */
 
 (() => {
   "use strict";
 
   const S = window.Spotted;
-  const { make, number, ask, safeImage, ROMAN } = S;
+  const { make, number, ask, makePicture, ROMAN } = S;
   const app = document.getElementById("app");
   const SEEN_KEY = "milestones.seen";   // { accountId: { stat: last milestone passed } }
 
@@ -70,7 +70,7 @@
   }
 
   /** The page for a player; the tanks and medals from what was kept (`kept`) or asked for. */
-  function show(player, load, kept) {
+  function show(player, turn, kept) {
     S.remember(player);
     document.title = `${player.nickname} − Milestones | Spotted`;
     status.textContent = "";
@@ -86,8 +86,8 @@
       else box.appendChild(make("p", "page-note", `Loading ${label}…`));
       if (kept) return;
       ask(path, params)
-        .then((answer) => { if (load === loads) (body.contains(box) ? box : body.querySelector(`[data-box="${label}"]`))?.replaceWith(draw(answer)); })
-        .catch((error) => { if (load === loads && body.contains(box)) box.replaceChildren(make("p", "page-note", `${label[0].toUpperCase()}${label.slice(1)}: ${error.message}`)); });
+        .then((answer) => { if (turn === loads) (body.contains(box) ? box : body.querySelector(`[data-box="${label}"]`))?.replaceWith(draw(answer)); })
+        .catch((error) => { if (turn === loads && body.contains(box)) box.replaceChildren(make("p", "page-note", `${label[0].toUpperCase()}${label.slice(1)}: ${error.message}`)); });
     };
     fill(tankBox, "/garage", { account: player.accountId }, (answer) => tagged(tanks(answer.tanks ?? []), "tanks"), "tanks");
     fill(medalBox, "/medals", { account: player.accountId }, (answer) => tagged(medals(answer.medals ?? []), "medals"), "medals");
@@ -147,10 +147,7 @@
     const grid = make("ul", "miles-tanks");
     for (const { tank, next, left } of list) {
       const item = make("li", `miles-tank${tank.premium ? " miles-tank--premium" : ""}`);
-      const image = make("img", "miles-tank-image");
-      image.src = safeImage(tank.image);
-      image.alt = "";
-      image.loading = "lazy";
+      const image = makePicture(tank.image, "miles-tank-image");
       const info = make("div", "miles-tank-info");
       info.append(make("span", "miles-tank-name", `${ROMAN[tank.tier]} ${tank.name}`),
         make("span", "miles-tank-line", `${number(tank.battles)} / ${number(next)} battles`),
@@ -180,10 +177,7 @@
       for (const medal of here) {
         const item = make("li", "miles-medal");
         item.title = medal.description ? `${medal.name}: ${medal.description}` : medal.name;
-        const image = make("img", "miles-medal-image");
-        image.src = safeImage(medal.image);
-        image.alt = "";
-        image.loading = "lazy";
+        const image = makePicture(medal.image, "miles-medal-image");
         const count = medal.type === "class" ? `Class ${ROMAN[medal.count] ?? medal.count}` : `× ${number(medal.count)}`;
         item.append(image, make("span", "miles-medal-name", medal.name), make("span", "miles-medal-count", count));
         grid.appendChild(item);

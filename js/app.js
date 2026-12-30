@@ -199,7 +199,7 @@
   const GARAGE_PARAMS = { search: "q", tier: "tier", type: "type", nation: "nation", premium: "premium", sort: "sort", dir: "dir" };
   const GARAGE_VALID = {
     search: (value) => value.length <= 40,
-    tier: (value) => value === "all" || /^(?:[1-9]|10)$/.test(value),
+    tier: (value) => value === "all" || /^(?:[1-9]|1[01])$/.test(value),
     type: (value) => value === "all" || TYPES.some(([id]) => id === value),
     nation: (value) => value === "all" || value in NATIONS,
     premium: (value) => ["all", "premium", "regular"].includes(value),
@@ -222,7 +222,7 @@
     let tanks = [];
     const open = new Set();   // the tanks opened (their more numbers and links shown): kept through redraws
 
-    const section = make("section", "garage");
+    const section = make("section", "garage garage--waiting");   // no filters or columns before there are tanks
     const head = make("div", "garage-head");
     const title = make("h2", "section-title", "Garage");
     const count = make("span", "garage-count");
@@ -244,7 +244,7 @@
       selects[key] = element;
       return element;
     };
-    const tierSelect = select("Tier", [["all", "All tiers"], ...ROMAN.slice(1, 11).reverse().map((roman, i) => [String(10 - i), `Tier ${roman}`])], "tier");
+    const tierSelect = select("Tier", [["all", "All tiers"], ...ROMAN.slice(1, 12).reverse().map((roman, i) => [String(11 - i), `Tier ${roman}`])], "tier");
     // The types as buttons, side by side; set like the selects (value) by "Reset filters".
     const typeTabs = make("div", "type-tabs");
     typeTabs.setAttribute("role", "group");
@@ -337,9 +337,25 @@
       if (!shown.length) list.appendChild(make("li", "empty", tanks.length ? "No tanks match." : "No tanks yet."));
     }
 
+    let loaded = false;
+    /** Instead of the tanks, until they're in: a line of text and, with `retry`, a button. */
+    function say(text, retry = null) {
+      if (loaded) return;
+      const line = make("li", retry ? "empty" : "loading", text);
+      if (retry) {
+        const button = make("button", "page-button garage-retry", "Try again");
+        button.type = "button";
+        button.addEventListener("click", retry);
+        line.appendChild(button);
+      }
+      list.replaceChildren(line);
+    }
+    say("Loading the garage…");
+
     return {
       section,
-      render(next) { tanks = next; draw(); },
+      say,
+      render(next) { loaded = true; section.classList.remove("garage--waiting"); tanks = next; draw(); },
     };
   }
 
@@ -514,6 +530,7 @@
     }
     if (stale()) return;
     showPlayer(player);
+    garage.say("Loading the garage…");
     // One of ours: who's on fire this week (then the header again, with the flair).
     if (isOurClan(player.clan?.tag)) askFire().then((found) => { if (found && !stale() && onFire.has(player.accountId)) showPlayer(player); });
     try {
@@ -523,7 +540,9 @@
       showScore(score);
       keepTanks(player, tanks);
     } catch (error) {
-      console.warn("wot: no garage", error);   // the garage on screen (if any) stays
+      if (stale()) return;
+      console.warn("wot: no garage", error);
+      garage.say("The garage couldn't be loaded.", () => load());   // the garage on screen (if any) stays
     }
   }
 
@@ -1081,13 +1100,9 @@
     go(Object.fromEntries(new URL(link.href).searchParams));
   });
   window.addEventListener("popstate", route);
-  // A player looked up in another tab (any Spotted page): follow them here too, unless on a clan's page.
+  // A player looked up in another tab: only the home page's list of players changes. Every tab keeps its own page.
   window.addEventListener("storage", (event) => {
-    if (event.key !== RECENT_KEY || clanTag) return;
-    const name = memory.get(RECENT_KEY, [])[0]?.nickname ?? "";
-    if (!NICKNAME.test(name)) return;
-    if (!playerName) { showHome(); return; }
-    if (name.toLowerCase() !== playerName.toLowerCase()) go({ player: name });
+    if (event.key === RECENT_KEY) app.querySelector(".hero .recent")?.replaceWith(makeRecent());
   });
 
   route();

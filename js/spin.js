@@ -13,8 +13,8 @@
    The tank under the pointer is always named above the wheel, and hovering a slice names it too.
    "Not this one" takes a tank off the wheel until the page is reloaded; "Copy result" copies a line to
    paste anywhere. Whose garage, the filters, the mode, the platoon and the sound are remembered in this
-   browser. The garage is the player last looked up anywhere on Spotted (and follows a new one looked up
-   in another tab); ?player=Name in the address picks someone else. */
+   browser. The garage is the player last looked up anywhere on Spotted; ?player=Name in the address picks
+   someone else. */
 
 (() => {
   "use strict";
@@ -88,11 +88,13 @@
   let accountId = 0;
   let garage = [];          // every tank the player has played
   let mates = [];           // the platoon: [{ nickname, tanks: Map(id → numbers) }]
+  let absent = [];          // mates whose garage couldn't be loaded now: still in the platoon next time
   let skipped = new Set();  // "Not this one": off the wheel until the page is reloaded
   let onWheel = [];         // the tanks on the wheel now, in slice order
   let ranked = [];          // hard mode / mark hunt: every tank that could count, in order
   let rotation = 0;         // the wheel's turn, in degrees (only ever grows)
   let spinning = false;
+  let outdated = false;     // the wheel needs making again before the next spin
 
   // --- The page -----------------------------------------------------------------------------------------
 
@@ -206,7 +208,7 @@
       chip.setAttribute("aria-pressed", "true");
       chip.addEventListener("click", () => {
         mates = mates.filter((item) => item !== mate);
-        settings.platoon = mates.map((item) => item.nickname);
+        syncPlatoon();
         drawPlatoon();
         result.replaceChildren();
         changed();
@@ -216,6 +218,10 @@
     mateFinder.hidden = mates.length >= MATES_MAX;
     platoonBox.replaceChildren(make("legend", "spin-label", "Platoon"), ...(mates.length ? [list] : []), mateFinder, platoonNote);
     if (!platoonNote.dataset.error) platoonNote.textContent = mates.length ? "Only tanks you all play." : "Add up to two mates: only tanks you all play.";
+  }
+  /** The platoon to remember: the mates here, then the ones that couldn't be loaded. */
+  function syncPlatoon() {
+    settings.platoon = [...mates.map((mate) => mate.nickname), ...absent].slice(0, MATES_MAX);
   }
   async function loadMate(name) {
     const build = (player, { tanks }) => ({ nickname: player.nickname, accountId: player.accountId,
@@ -242,7 +248,8 @@
       const mate = await loadMate(name);
       if (mates.length >= MATES_MAX || mate.accountId === accountId || mates.some((item) => item.accountId === mate.accountId)) { note(""); drawPlatoon(); return; }
       mates.push(mate);
-      settings.platoon = mates.map((item) => item.nickname);
+      absent = absent.filter((item) => item.toLowerCase() !== mate.nickname.toLowerCase());
+      syncPlatoon();
       mateFinder.input.value = "";
       note("");
       drawPlatoon();
@@ -323,7 +330,8 @@
 
   function changed() {
     save();
-    if (spinning) return;   // the wheel changes once it stops
+    if (spinning) { outdated = true; return; }   // the wheel changes before the next spin
+    outdated = false;
     onWheel = shuffle(matching());
     const extra = `${skipped.size ? ` · ${skipped.size} skipped` : ""}${recentNote}`;
     const together = mates.length ? " you all play" : "";
@@ -587,7 +595,9 @@
   let landing = null;   // while it spins: the timer and the tank it will land on
 
   function spin() {
-    if (spinning || !onWheel.length) return;
+    if (spinning) return;
+    if (outdated) changed();   // the last result comes off, when recent ones are left off
+    if (!onWheel.length) return;
     sound();   // the sound may only start on a click or key: get it ready now
     spinning = true;
     spinButton.textContent = "Skip";
@@ -613,11 +623,9 @@
     landing = { tank: onWheel[winner], timer: setTimeout(finish, SPIN_MS + 100) };
   }
 
-  /** The end of a spin: on time, or straight away when skipped (the wheel jumps to where it stops). */
-  function finish() {
-    if (!spinning || !landing) return;
-    clearTimeout(landing.timer);
-    const { tank } = landing;
+  /** The wheel stops where it was going to (the end of a spin, or another garage was loaded meanwhile). */
+  function stop() {
+    clearTimeout(landing?.timer);
     landing = null;
     spinning = false;
     canvas.style.transition = "none";
@@ -627,8 +635,16 @@
     spinButton.textContent = "Spin";
     spinButton.title = "";
     updateReadout(rotation);
+  }
+
+  /** The end of a spin: on time, or straight away when skipped (the wheel jumps to where it stops). */
+  function finish() {
+    if (!spinning || !landing) return;
+    const { tank } = landing;
+    stop();
     chime();
     remember(tank);
+    if (settings.avoid) outdated = true;
     showResult(tank);
   }
 
@@ -776,8 +792,9 @@
       const player = await ask("/player", { name });
       const fresh = await ask("/garage", { account: player.accountId });
       if (load !== loads) return;
-      if (!keptGarage || keptPlayer.accountId !== player.accountId || !S.same(keptGarage, fresh) || spinning) {
-        if (!spinning) await apply(player, fresh, load);
+      if (!keptGarage || keptPlayer.accountId !== player.accountId || !S.same(keptGarage, fresh)) {
+        // Newer numbers for the garage on the wheel don't stop a spin; another player's garage does.
+        if (!spinning || accountId !== player.accountId) await apply(player, fresh, load);
       } else {
         shownGarage = fresh;
         sayGarage(player);
@@ -795,6 +812,7 @@
   }
 
   async function apply(player, answer, load) {
+    if (spinning) stop();
     accountId = player.accountId;
     shownGarage = answer;
     garage = (answer.tanks ?? []).filter((tank) => tank.battles > 0);
@@ -808,10 +826,18 @@
     const wanted = settings.platoon.filter((mate) => mate.toLowerCase() !== player.nickname.toLowerCase());
     const missing = wanted.filter((mate) => !mates.some((item) => item.nickname.toLowerCase() === mate.toLowerCase()));
     mates = mates.filter((mate) => mate.accountId !== accountId && wanted.some((item) => item.toLowerCase() === mate.nickname.toLowerCase()));
-    const loaded = await Promise.all(missing.map((mate) => loadMate(mate).catch(() => null)));
+    const lost = [];
+    const loaded = await Promise.all(missing.map((mate) => loadMate(mate).catch((error) => {
+      if (error.status !== 404) lost.push(mate);   // 404: no such player any more
+      return null;
+    })));
     if (load !== loads) return;
+    if (spinning) stop();
     mates.push(...loaded.filter(Boolean));
-    settings.platoon = mates.map((mate) => mate.nickname);
+    absent = lost;
+    syncPlatoon();
+    platoonNote.dataset.error = lost.length ? "1" : "";
+    if (lost.length) platoonNote.textContent = `Couldn't load ${lost.join(" and ")} right now. Still in your platoon next time.`;
     body.hidden = false;
     result.replaceChildren();
     drawFilters();

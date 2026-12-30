@@ -1,7 +1,7 @@
 /* Spotted (spotted.sylent.eu): compare.js, the Compare subpage (compare/index.html)
    Two players side by side: each number in a row with bars meeting in the middle, the better one lit,
    and a count of who wins more rows. Under it, the tanks both have played, with each player's numbers.
-   The left player is the one looked up last on Spotted (and follows a new one); ?a=Name&b=Name picks both,
+   The left player is the one looked up last on Spotted; ?a=Name&b=Name picks both,
    and "Copy link" makes such a link. */
 
 (() => {
@@ -34,6 +34,7 @@
   const names = { a: valid(query.get("a")) || S.latest(), b: valid(query.get("b")) };
   const players = { a: null, b: null };
   const garages = { a: null, b: null };
+  let garageError = "";
   let loads = 0;
 
   const status = make("p", "page-status");
@@ -54,6 +55,7 @@
 
   async function load() {
     const load = ++loads;
+    garageError = "";
     if (!names.a || !names.b) {
       result.replaceChildren();
       status.textContent = !names.a ? "Type your nickname on the left." : "Now someone to compare with on the right.";
@@ -68,8 +70,10 @@
       const ga = S.peek("/garage", { account: keptA.accountId });
       const gb = S.peek("/garage", { account: keptB.accountId });
       Object.assign(garages, ga && gb ? { a: ga.tanks ?? [], b: gb.tanks ?? [] } : { a: null, b: null });
+      status.textContent = "";
       draw();
     } else {
+      Object.assign(garages, { a: null, b: null });   // the last pair's
       status.textContent = `Loading ${names.a} and ${names.b}…`;
       result.classList.add("compare--loading");
     }
@@ -80,13 +84,20 @@
       S.remember(a);
       draw();
       status.textContent = "";
-      const [ga, gb] = await Promise.all([ask("/garage", { account: a.accountId }), ask("/garage", { account: b.accountId })]);
+      let ga, gb;
+      try {
+        [ga, gb] = await Promise.all([ask("/garage", { account: a.accountId }), ask("/garage", { account: b.accountId })]);
+      } catch (error) {
+        if (load === loads) { garageError = error.message; draw(); }
+        return;
+      }
       if (load !== loads) return;
       Object.assign(garages, { a: ga.tanks ?? [], b: gb.tanks ?? [] });
       draw();
     } catch (error) {
       if (load !== loads || (keptA && keptB)) return;
       status.textContent = error.message;
+      result.replaceChildren();
     } finally {
       if (load === loads) result.classList.remove("compare--loading");
     }
@@ -116,11 +127,12 @@
       const va = read(a);
       const vb = read(b);
       const most = Math.max(va, vb) || 1;
-      if (va > vb) winsA++;
-      if (vb > va) winsB++;
+      const tie = show(va) === show(vb);   // the same as shown: nobody's better
+      if (!tie && va > vb) winsA++;
+      if (!tie && vb > va) winsB++;
       const row = make("div", "compare-row");
       const side = (value, other, which) => {
-        const cell = make("div", `compare-cell compare-cell--${which}${value > other ? " compare-cell--best" : ""}`);
+        const cell = make("div", `compare-cell compare-cell--${which}${!tie && value > other ? " compare-cell--best" : ""}`);
         const bar = make("span", "compare-bar");
         bar.style.width = `${(value / most) * 100}%`;
         cell.append(make("span", "compare-value", show(value)), bar);
@@ -155,6 +167,7 @@
       finderA.input.value = names.a;
       finderB.input.value = names.b;
       draw();
+      load();   // anything still on its way was for the other sides
     });
     actions.append(copy, swap);
 
@@ -170,7 +183,7 @@
     const title = make("h2", "section-title", "Tanks you both play");
     section.appendChild(title);
     if (!garages.a || !garages.b) {
-      section.appendChild(make("p", "page-note", "Loading both garages…"));
+      section.appendChild(make("p", "page-note", garageError || "Loading both garages…"));
       return section;
     }
     const theirs = new Map(garages.b.map((tank) => [tank.id, tank]));
@@ -201,10 +214,10 @@
       const otherDmg = per(theirsToo.damage, theirsToo.battles);
       out.push(make("td", "compare-tanks-who"));
       out.push(make("td", "num", number(mine.battles)));
-      const winCell = make("td", `num${wr > otherWr ? " compare-tanks-best" : ""}`, `${wr.toFixed(1)}%`);
+      const winCell = make("td", `num${wr > otherWr && wr.toFixed(1) !== otherWr.toFixed(1) ? " compare-tanks-best" : ""}`, `${wr.toFixed(1)}%`);
       winCell.style.color = winColour(wr);
       out.push(winCell);
-      out.push(make("td", `num${dmg > otherDmg ? " compare-tanks-best" : ""}`, number(dmg)));
+      out.push(make("td", `num${dmg > otherDmg && number(dmg) !== number(otherDmg) ? " compare-tanks-best" : ""}`, number(dmg)));
       const wn8 = make("td", "num", mine.wn8 == null ? "–" : number(mine.wn8));
       wn8.style.color = wn8Colour(mine.wn8);
       out.push(wn8);

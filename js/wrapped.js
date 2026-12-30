@@ -6,7 +6,7 @@
 
    The slides move on by themselves (paused while the pointer is on them); click the right or left
    side, or use the arrow keys, to go forward or back. It opens with the player last looked up anywhere
-   on Spotted (and follows a new one looked up in another tab); ?player=Name in the address (a shared
+   on Spotted; ?player=Name in the address (a shared
    link) picks someone else. */
 
 (() => {
@@ -53,15 +53,17 @@
 
   let current = "";   // whose career is showing
 
-  // Keep up with the player looked up elsewhere on Spotted: in another tab (the shared list changes),
-  // or after coming back here with Back (the page is shown again as it was).
+  // Keep up with the player looked up elsewhere on Spotted: after coming back
+  // here with Back (the page is shown again as it was).
   S.followPlayer((name) => {
     if (name.toLowerCase() === current.toLowerCase()) return;
     input.value = name;
     load(name);
   });
 
+  let loads = 0;
   async function load(name, fresh = false) {
+    const turn = ++loads;   // a newer name makes this one's answers too late
     if (!API) { status.textContent = "The helper isn't set up yet (js/config.js)."; return; }
     go.disabled = true;
     // Kept from last time: unwrapped at once (fetched again quietly, for next time).
@@ -74,6 +76,7 @@
     try {
       const player = keptGarage ? keptPlayer : await ask("/player", { name });
       const { tanks } = keptGarage ?? await ask("/garage", { account: player.accountId });
+      if (turn !== loads) return;
       const played = (tanks ?? []).filter((tank) => tank.battles > 0);
       if (!player.stats?.battles || !played.length) throw new Error(`${player.nickname} hasn't played any random battles yet.`);
       current = player.nickname;
@@ -83,9 +86,16 @@
       status.replaceChildren(S.makeFreshness(player, () => load(player.nickname, true), 300));
       show(slides(player, played));
     } catch (error) {
+      if (turn !== loads) return;
       status.textContent = error.message;
+      // Not someone else's slides under it.
+      current = "";
+      list = [];
+      clearTimeout(timer);
+      stage.hidden = true;
+      document.title = "Wrapped | Spotted";
     } finally {
-      go.disabled = false;
+      if (turn === loads) go.disabled = false;
     }
   }
 
@@ -351,6 +361,7 @@
   });
   document.addEventListener("keydown", (event) => {
     if (stage.hidden || event.target.closest?.("input, select, textarea")) return;
+    if (event.key === " " && event.target.closest?.("button, a, summary")) return;   // it presses that
     if (event.key === "ArrowRight" || event.key === " ") { event.preventDefault(); goTo(index + 1); }
     if (event.key === "ArrowLeft") { event.preventDefault(); goTo(index - 1); }
   });

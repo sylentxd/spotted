@@ -275,6 +275,9 @@ select.input { cursor: pointer; }
 
 /* 5. The tanks: a list --------------------------------------------------------------------------------- */
 .tank-list { margin: 0; padding: 0; list-style: none; }
+/* Until the garage is in (or when it couldn't be loaded): only a line, no filters or columns. */
+.garage--waiting :is(.garage-controls, .garage-bar, .tank-columns) { display: none; }
+.garage-retry { display: block; margin: 0.9rem auto 0; }
 .empty { padding: 2rem 0; color: var(--text-muted); text-align: center; }
 .garage { --cols: 4.75rem minmax(0, 1fr) 2.5rem 4rem 10.5rem 4rem 4rem 4.25rem 8rem; }
 .tank-columns, .tank { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 0.9rem; border-bottom: 1px solid var(--line); }
@@ -492,6 +495,11 @@ select.input { cursor: pointer; }
 .home-board-score { font-weight: 600; text-align: right; }
 .hero-clan { color: var(--text-soft); font-size: 0.85rem; text-decoration: none; }
 .hero-clan:hover, .hero-clan:focus-visible { color: var(--accent); outline: none; }
+
+/* Phones and tablets: iPhones zoom the page in on a box with text smaller than this. */
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .input, .finder--big .input { font-size: 16px; }
+}
 
 /* 8. Clans: the tag by a player's name, and a clan's page ---------------------------------------------- */
 .clan-tag {
@@ -852,6 +860,10 @@ th[aria-sort="descending"] .sort-button::after { content: " ↓"; }
 .page .section-title { margin-bottom: 0.75rem; }
 .page .player-name { margin-top: 2rem; }
 .page .stats { margin-top: 1rem; }
+
+/* The page that isn't there (404.html). */
+.lost-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.75rem 0 0; }
+.lost-actions a { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* 13. Compare (compare/index.html, js/compare.js) ---------------------------------------------------------
    Two search boxes, the two names, then a row per number: bars growing out from the middle. */

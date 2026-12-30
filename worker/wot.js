@@ -66,7 +66,9 @@
            highest first; "total": how many players are on it and "latest": when the last was counted (sylent.eu shows both). Kept for a minute.
 
      GET /scoreboard/hide?account=<account id>[&undo=1]      (only for EXEMPT_IPS: the owner)
-       200 { "hidden": id } / { "shown": id }
+       200 a small page with one button, which POSTs to the same address
+     POST (from that page only)
+       200 a page saying it's done;  502 when it couldn't be
            Take a player off the scoreboard for good (they asked to be), or put them back.
 
      404 { "error" }  no player with that name;  502 { "error" }  Wargaming didn't answer
@@ -110,12 +112,14 @@ const CLAN_SECONDS = 10 * 60;
 const SEARCH_SECONDS = 60 * 60;
 const ROSTER_SECONDS = 30 * 60;
 const DAY = 24 * 3600;
+const MISSING_SECONDS = 5 * 60;   // "no such player / clan": asked again soon, they may be brand new
 
 export default {
   async fetch(request, env, ctx) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.method !== "GET") return reply({ error: "Only GET is supported." }, 405, cors);
+    const hiding = request.method === "POST" && new URL(request.url).pathname === "/scoreboard/hide";
+    if (request.method !== "GET" && !hiding) return reply({ error: "Only GET is supported." }, 405, cors);
     const url = new URL(request.url);
     const visitor = request.headers.get("CF-Connecting-IP") ?? "";
     const owner = String(env.EXEMPT_IPS ?? "").split(",").map((ip) => ip.trim()).filter(Boolean).includes(visitor);
@@ -135,7 +139,7 @@ export default {
       if (url.pathname === "/roster") return await roster(url, env, ctx, cors);
       if (url.pathname === "/clanlog") return await clanLog(url, env, cors);
       if (url.pathname === "/scoreboard") return await scoreboard(url, env, ctx, cors);
-      if (url.pathname === "/scoreboard/hide") return await hidePlayer(url, env, cors, owner);
+      if (url.pathname === "/scoreboard/hide") return await hidePlayer(request, url, env, cors, owner);
       return reply({ error: "Not found." }, 404, cors);
     } catch (error) {
       console.error(error);
@@ -164,7 +168,7 @@ async function player(url, env, ctx, cors, { free = false, fresh = false } = {})
   const accountId = await cached(ctx, `account/${name.toLowerCase()}`, async () => {
     const found = await wg("account/list", { search: name, type: "exact" }, env);
     return found?.[0]?.account_id ?? 0;
-  }, DAY);
+  }, (id) => (id ? DAY : MISSING_SECONDS));
   if (!accountId) return reply({ error: `No player called ${name} on the EU server.` }, 404, cors);
 
   const answer = await cached(ctx, `player/${accountId}`, async () => {
@@ -223,7 +227,7 @@ function clanIdOf(tag, env, ctx) {
   return cached(ctx, `clan-tag/${tag.toLowerCase()}`, async () => {
     const found = await wg("clans/list", { search: tag, limit: 100, fields: "clan_id,tag" }, env);
     return (found ?? []).find((row) => String(row.tag).toLowerCase() === tag.toLowerCase())?.clan_id ?? 0;
-  }, DAY);
+  }, (id) => (id ? DAY : MISSING_SECONDS));
 }
 
 async function clan(url, env, ctx, cors, { free = false, fresh = false } = {}) {
@@ -644,13 +648,30 @@ async function scoreboard(url, env, ctx, cors) {
 }
 
 /** The owner takes a player off the scoreboard for good (they asked to be), or puts them back (&undo=1). */
-async function hidePlayer(url, env, cors, owner) {
+async function hidePlayer(request, url, env, cors, owner) {
   if (!owner) return reply({ error: "Not found." }, 404, cors);
   const accountId = Number(url.searchParams.get("account"));
   if (!Number.isInteger(accountId) || accountId <= 0) return reply({ error: "Give ?account= (the account id)." }, 400, cors);
   const undo = url.searchParams.has("undo");
-  await board(env, (it) => it.hide(accountId, !undo));
-  return reply(undo ? { shown: accountId } : { hidden: accountId }, 200, cors);
+  const what = undo ? `Put player ${accountId} back on the scoreboard` : `Take player ${accountId} off the scoreboard`;
+  // Opening the link only asks: another site could open it in the owner's browser unseen.
+  if (request.method === "GET") return ownerPage(`${what}?`, `<form method="post"><button>${undo ? "Put back" : "Take off"}</button></form>`);
+  if (request.headers.get("Origin") !== url.origin) return reply({ error: "Only from this helper's own page." }, 403, cors);
+  try {
+    await env.SCOREBOARD.get(env.SCOREBOARD.idFromName("global")).hide(accountId, !undo);
+  } catch (error) {
+    console.error("scoreboard:", error);
+    return ownerPage("That may not have worked. Try again in a minute.", "", 502);
+  }
+  return ownerPage(undo ? `Done: player ${accountId} can be on the scoreboard again (once they're looked up).` : `Done: player ${accountId} is off the scoreboard.`);
+}
+
+/** A tiny page for the owner. No other site can put it in a frame. (The words are ours, the id is a number.) */
+function ownerPage(text, body = "", status = 200) {
+  return new Response(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Spotted scoreboard</title>
+<style>body{margin:4rem auto;max-width:30rem;padding:0 1rem;background:#141517;color:#f3f4f5;font:1.1rem system-ui}button{padding:.6rem 1.2rem;border:0;border-radius:.5rem;font:inherit;font-weight:600;cursor:pointer}</style>
+<p>${text}</p>${body}</html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'", "X-Frame-Options": "DENY" } });
 }
 
 /** Everyone's score, in one Durable Object with SQLite storage (Cloudflare's free plan has them). */
@@ -961,7 +982,7 @@ async function wg(method, params, env) {
   return body.data;
 }
 
-/** A value from the Worker's cache, or made by `make` and kept for `seconds` (`fresh`: made anew either way). */
+/** A value from the Worker's cache, or made by `make` and kept for `seconds` (a number, or worked out from the value) (`fresh`: made anew either way). */
 async function cached(ctx, key, make, seconds, fresh = false) {
   const cache = caches.default;
   const cacheKey = new Request(`https://wot.cache/${encodeURIComponent(key)}`);
@@ -970,7 +991,7 @@ async function cached(ctx, key, make, seconds, fresh = false) {
   const value = await make();
   if (value != null) {
     ctx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify(value), {
-      headers: { "Cache-Control": `max-age=${seconds}` },
+      headers: { "Cache-Control": `max-age=${typeof seconds === "function" ? seconds(value) : seconds}` },
     })));
   }
   return value;

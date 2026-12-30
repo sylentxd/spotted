@@ -3,13 +3,13 @@
    (tier V and up) in a grid by tier with its marks lit, and the best bets for a next mark. Wargaming's
    API only says how many marks a tank has, not the percentage towards the next, so the best bets are a
    guess from the player's WN8 in each tank (how they do against what's expected in it).
-   The player is the one looked up last on Spotted (and follows a new one); ?player=Name picks someone. */
+   The player is the one looked up last on Spotted; ?player=Name picks someone. */
 
 (() => {
   "use strict";
 
   const S = window.Spotted;
-  const { make, number, ask, safeImage, wn8Colour, ROMAN, TYPES, typeName, nationName } = S;
+  const { make, number, ask, makePicture, wn8Colour, ROMAN, TYPES, typeName, nationName } = S;
   const app = document.getElementById("app");
   const SETTINGS_KEY = "marks.settings";
   const MIN_TIER = 5;           // marks of excellence start at tier V
@@ -116,10 +116,7 @@
     const row = make("ol", "marks-bets");
     for (const tank of list) {
       const item = make("li", "marks-bet");
-      const image = make("img", "marks-bet-image");
-      image.src = safeImage(tank.image);
-      image.alt = "";
-      image.loading = "lazy";
+      const image = makePicture(tank.image, "marks-bet-image");
       const info = make("div", "marks-bet-info");
       info.append(make("span", "marks-bet-name", `${ROMAN[tank.tier]} ${tank.name}`));
       const line = make("span", "marks-bet-line");
@@ -175,10 +172,7 @@
           item.dataset.tank = String(tank.id);
           if (tank.id === lit) item.classList.add("marks-tank--picked");
           item.title = `${tank.name} · ${typeName(tank.type)} · ${nationName(tank.nation)} · ${number(tank.battles)} battles`;
-          const image = make("img", "marks-tank-image");
-          image.src = safeImage(tank.image);
-          image.alt = "";
-          image.loading = "lazy";
+          const image = makePicture(tank.image, "marks-tank-image");
           item.append(image, make("span", "marks-tank-name", tank.short || tank.name), S.makeMarks(tank.marks));
           list.appendChild(item);
         }

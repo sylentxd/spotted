@@ -43,6 +43,18 @@
     return /^https:\/\/([\w-]+\.)*(wgcdn\.co|worldoftanks\.eu|wargaming\.net)\//.test(secure) ? secure : "";
   };
 
+  /** A tank's or medal's picture; an empty space the same size when there's none, or it doesn't load. */
+  function makePicture(src, className) {
+    const safe = safeImage(src);
+    if (!safe) return make("div", className);
+    const image = make("img", className);
+    image.alt = "";
+    image.loading = "lazy";
+    image.addEventListener("error", () => image.replaceWith(make("div", className)), { once: true });
+    image.src = safe;
+    return image;
+  }
+
   // --- Asking the helper, and keeping its answers ---------------------------------------------------
   // Every answer is kept in this browser (CACHE_PREFIX + what was asked). A page shows the kept one at
   // once (peek) and then the fresh one; when the helper or Wargaming doesn't answer, ask() hands back
@@ -102,7 +114,7 @@
     }
     const data = await response.json().catch(() => null);
     if (response.status >= 500 || (response.ok && !data)) return fallback(data?.error || "Wargaming didn't answer. Try again in a minute.");
-    if (!response.ok) throw new Error(data?.error || "Wargaming didn't answer. Try again in a minute.");
+    if (!response.ok) throw Object.assign(new Error(data?.error || "Wargaming didn't answer. Try again in a minute."), { status: response.status });
     if (typeof data.free === "boolean" && data.free !== free) { free = data.free; memory.set(FREE_KEY, free); }
     if (path !== "/search") keep(key, data);
     return data;
@@ -396,9 +408,9 @@
   }
   drawMenuRecent();
   window.addEventListener("storage", (event) => { if (event.key === RECENT_KEY) drawMenuRecent(); });
-  /** Calls `change(name)` when another tab looks someone up, or this page comes back with Back. */
+  /** Calls `change(name)` when this page comes back with Back after someone else was looked up. (Not when
+      another tab looks someone up: every tab keeps its own player.) */
   function followPlayer(change) {
-    window.addEventListener("storage", (event) => { if (event.key === RECENT_KEY && latest()) change(latest()); });
     window.addEventListener("pageshow", (event) => { if (event.persisted && latest()) change(latest()); });
   }
 
@@ -519,7 +531,7 @@
   }
 
   window.Spotted = {
-    API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, ask, peek, same,
+    API, NICKNAME, make, number, decimal, percent, per, ago, memory, safeImage, makePicture, ask, peek, same,
     makeFreshness, setFreshness, makeCopyLink,
     WN8_TIERS, WNX_TIERS, WIN_TIERS, tierOf, wn8Colour, wnxColour, winColour, lastSeen, keepSeen, makeChange, NATIONS, nationName, TYPES, typeName, ROMAN, makeMarks,
     RANKS, rankOf, SCORE_RULES, makeRankPill, makeFlair, developerFlair,

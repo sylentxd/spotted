@@ -34,7 +34,7 @@ npx.cmd wrangler secret put EXEMPT_IPS
 ```
 
 then open `https://spotted.<you>.workers.dev/scoreboard/hide?account=<account id>` in your browser
-(`&undo=1` puts them back).
+(`&undo=1` puts them back) and press the button there.
 
 ### The clan log (Dopamine's feed, trends and scoreboard)
 
