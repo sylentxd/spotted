@@ -544,7 +544,7 @@
       ctx.fillStyle = "#111";
       ctx.fill();
       ctx.fillStyle = "#777";
-      ctx.font = `500 ${Math.round(size / 30)}px Geom, system-ui, sans-serif`;
+      ctx.font = `500 ${Math.round(size / 30)}px Geist, system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.fillText(emptyText(), centre, centre + size / 6);
       return;
@@ -577,7 +577,7 @@
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillStyle = ink;
-      ctx.font = `600 ${fontSize}px Geom, system-ui, sans-serif`;
+      ctx.font = `600 ${fontSize}px Geist, system-ui, sans-serif`;
       const room = radius * 0.62;
       let text = `${ROMAN[tank.tier] ?? ""} ${tank.short || tank.name}`;
       while (text.length > 3 && ctx.measureText(text).width > room) text = `${text.slice(0, -2)}…`;

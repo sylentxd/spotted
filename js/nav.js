@@ -1,5 +1,5 @@
 /* Spotted (spotted.sylent.eu): nav.js
-   The menu, the same on every page: down the left side, with the logo, every page by its name, the
+   The menu, the same on every page: a round bar on top, with the logo, every page by its name, the
    players looked up last (filled by js/shared.js), then the scoreboard and our clan (on phones: the logo
    on top and the pages in a bar at the bottom). Included right after <header class="navbar" id="navbar">,
    so it's there before the page shows. Stats and the scoreboard are js/app.js's (data-nav: no reload there). */
